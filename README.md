@@ -37,7 +37,7 @@ npm run dev
 
 ## Command line
 
-Run this in the cloned folder after `npm run build`.
+Bellwerk is [on npm](https://www.npmjs.com/package/bellwerk). With Node.js installed, these commands work in any folder:
 
 ```sh
 npx bellwerk demo -o school.json
@@ -51,6 +51,10 @@ npx bellwerk duties planned.json
 `solve` runs one search per processor core and keeps the best plan. Bring your own data with `npx bellwerk import <file or folder> -o school.json`. `npx bellwerk template` writes a spreadsheet to fill in.
 
 ## Library
+
+```sh
+npm install bellwerk
+```
 
 ```ts
 import { checkPlan, demoSchool, diagnose, solve } from 'bellwerk';
