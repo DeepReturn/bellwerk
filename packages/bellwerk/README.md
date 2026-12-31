@@ -1,6 +1,6 @@
 # bellwerk
 
-Open source school timetabling: plans the week, explains why something doesn't fit, finds substitutes, and reads FET and Untis files. No dependencies. Runs in Node.js 22 or newer and in browsers.
+Open source school timetabling: plans the week, explains why something doesn't fit, finds substitutes, and reads FET and Untis files. No dependencies. Runs in Node.js 22.12 or newer and in browsers. [Try the app in your browser](https://deepreturn.github.io/bellwerk/).
 
 ```sh
 npx bellwerk demo -o school.json
