@@ -1,0 +1,111 @@
+import { decodeText, demoSchool, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, isUntisFile, lessonTemplate, parseSchool, planCsv, schoolProblems, stringifySchool, type ImportNote, type ImportResult, type School } from 'bellwerk';
+import { useRef, useState } from 'react';
+import { useI18n, type I18n } from './i18n';
+import { currentSchool, download, fileName, update } from './store';
+
+export interface Importer {
+  read: (files: FileList | null) => Promise<void>;
+  error: string | undefined;
+  result: { school: School; notes: ImportNote[] } | undefined;
+}
+
+async function readFiles(files: File[]): Promise<ImportResult> {
+  const texts = await Promise.all(files.map(async (file) => ({ name: file.name, text: decodeText(new Uint8Array(await file.arrayBuffer())) })));
+  const untis = texts.filter((x) => isUntisFile(x.name));
+  if (untis.length) return importUntis(untis);
+  const [first] = texts;
+  if (!first) throw new Error('No file');
+  if (/\.fet$/i.test(first.name)) return importFet(first.text);
+  if (/\.json$/i.test(first.name)) return { school: parseSchool(first.text), notes: [] };
+  return importLessonCsv(first.text);
+}
+
+export function useImporter({ t, f }: I18n, onDone: () => void): Importer {
+  const [error, setError] = useState<string>();
+  const [result, setResult] = useState<Importer['result']>();
+  return {
+    error,
+    result,
+    async read(files) {
+      const list = [...(files ?? [])];
+      if (!list.length) return;
+      setError(undefined);
+      try {
+        const next = await readFiles(list);
+        const problems = schoolProblems(next.school);
+        if (problems.length) throw new Error(problems.slice(0, 5).join('\n'));
+        const now = currentSchool();
+        if (now?.lessons.length && !window.confirm(f(t.replaceAsk, { name: now.name }))) return;
+        update(next.school);
+        setResult(next);
+        onDone();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    },
+  };
+}
+
+export function FilesPage({ school, importer, onNew }: { school: School; importer: Importer; onNew: () => void }) {
+  const i18n = useI18n();
+  const { t, f, m, language } = i18n;
+  const input = useRef<HTMLInputElement>(null);
+  const [who, setWho] = useState('');
+  const base = fileName(school);
+  const calendarReady = !!school.termStart && !!school.termEnd && school.termStart <= school.termEnd && school.periods.every((p) => p.start && p.end);
+  const replace = (next: () => void): void => void ((!school.lessons.length || window.confirm(f(t.replaceAsk, { name: school.name }))) && next());
+  const setDate = (key: 'termStart' | 'termEnd' | 'weekAStart', value: string): void => update((s) => { const { [key]: _, ...rest } = s; return value ? { ...rest, [key]: value } : rest; });
+  return (
+    <div className="narrow-page files">
+      <section>
+        <h2>{t.openFile}</h2>
+        <div className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void importer.read(e.dataTransfer.files); }}>
+          <button className="primary" onClick={() => input.current?.click()}>{t.chooseFile}</button> <span className="muted">{t.dropHere}</span>
+          <input ref={input} type="file" multiple hidden data-testid="file" onChange={(e) => { void importer.read(e.target.files); e.target.value = ''; }} />
+        </div>
+        <p className="muted">{t.openHint}</p>
+        {importer.error && <p className="notice bad" role="alert">{importer.error}</p>}
+        {importer.result && (
+          <div className="notice good">
+            <b>{f(t.imported, { classes: importer.result.school.classes.length, teachers: importer.result.school.teachers.length, lessons: importer.result.school.lessons.length })}</b>
+            {(['changed', 'skipped'] as const).map((level) => {
+              const notes = importer.result!.notes.filter((n) => n.level === level);
+              return notes.length > 0 && <div key={level}><p>{level === 'changed' ? t.changedNote : t.skippedNote}:</p><ul>{notes.map((n) => <li key={n.what}>{n.what}{n.count > 1 ? ` (${n.count}×)` : ''}</li>)}</ul></div>;
+            })}
+          </div>
+        )}
+        <div className="row">
+          <button onClick={() => download('lessons.csv', '\uFEFF' + lessonTemplate(), 'text/csv')}>{t.template}</button>
+          <button onClick={() => replace(() => update(demoSchool()))}>{t.demo}</button>
+          <button onClick={() => replace(onNew)}>{t.newSchool}</button>
+        </div>
+      </section>
+      <section>
+        <h2>{t.exportTitle}</h2>
+        <div className="row">
+          <button onClick={() => download(`${base}.json`, stringifySchool(school), 'application/json')}>{t.exportJson}</button>
+          <button disabled={!school.plan.length} onClick={() => download(`${base}.html`, exportHtml(school, { messages: m, language }), 'text/html')}>{t.exportHtml}</button>
+          <button disabled={!school.plan.length} onClick={() => download(`${base}.csv`, '\uFEFF' + planCsv(school), 'text/csv')}>{t.exportCsv}</button>
+          <button disabled={!school.plan.length} onClick={() => download('GPU001.TXT', exportGpu001(school), 'text/plain')}>{t.exportGpu}</button>
+        </div>
+        <h3>{t.exportIcs}</h3>
+        <div className="row">
+          <select aria-label={t.exportIcs} value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value="" />
+            <optgroup label={t.teachers}>{school.teachers.map((x) => <option key={x.id} value={`t:${x.id}`}>{x.name}</option>)}</optgroup>
+            <optgroup label={t.classes}>{school.classes.map((x) => <option key={x.id} value={`c:${x.id}`}>{x.name}</option>)}</optgroup>
+          </select>
+          <button disabled={!who || !calendarReady || !school.plan.length} onClick={() => { const id = who.slice(2); download(`${base}.ics`, exportIcs(school, who[0] === 't' ? { teacherId: id } : { classId: id }), 'text/calendar'); }}>.ics</button>
+        </div>
+        {!calendarReady && <p className="muted">{t.icsNeeds}</p>}
+        <h3>{t.term}</h3>
+        <div className="row">
+          <label>{t.from}<input type="date" value={school.termStart ?? ''} onChange={(e) => setDate('termStart', e.target.value)} /></label>
+          <label>{t.to}<input type="date" value={school.termEnd ?? ''} onChange={(e) => setDate('termEnd', e.target.value)} /></label>
+          <label>{t.weekA}<input type="date" value={school.weekAStart ?? ''} onChange={(e) => setDate('weekAStart', e.target.value)} /></label>
+        </div>
+      </section>
+      <p className="muted">{t.privacy}</p>
+    </div>
+  );
+}

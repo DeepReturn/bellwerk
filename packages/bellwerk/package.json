@@ -1,0 +1,20 @@
+{
+  "name": "bellwerk",
+  "version": "0.1.0",
+  "description": "Open source school timetabling: automatic planning, substitutions, and import from FET and Untis. Library and command line tool.",
+  "license": "MIT",
+  "author": "Luca Kern",
+  "homepage": "https://github.com/LucaKern/bellwerk#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/LucaKern/bellwerk.git", "directory": "packages/bellwerk" },
+  "bugs": "https://github.com/LucaKern/bellwerk/issues",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }, "./package.json": "./package.json" },
+  "bin": { "bellwerk": "dist/cli.js" },
+  "files": ["dist", "README.md", "LICENSE"],
+  "sideEffects": false,
+  "engines": { "node": ">=22.12" },
+  "keywords": ["timetable", "timetabling", "school", "schedule", "scheduling", "stundenplan", "vertretungsplan", "untis", "fet", "solver", "constraint"],
+  "scripts": { "build": "tsc -p .", "test": "vitest run" }
+}

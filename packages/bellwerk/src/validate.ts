@@ -1,0 +1,125 @@
+import type { School } from './model.js';
+
+export class SchoolFormatError extends Error {
+  constructor(public readonly problems: string[]) {
+    super(`This is not a valid Bellwerk file:\n- ${problems.slice(0, 20).join('\n- ')}`);
+    this.name = 'SchoolFormatError';
+  }
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Lists everything structurally wrong with a parsed document. Empty means it is safe to use. */
+export function schoolProblems(data: unknown): string[] {
+  const out: string[] = [];
+  if (!isObj(data)) return ['the file does not contain a JSON object'];
+  if (data.format !== 'bellwerk') return ['"format" is not "bellwerk"'];
+  if (data.version !== 1) return [`file version ${String(data.version)} is not supported, this program reads version 1`];
+  if (typeof data.name !== 'string') out.push('"name" is missing');
+  const lists = ['days', 'periods', 'subjects', 'teachers', 'classes', 'rooms', 'lessons', 'rules', 'plan'] as const;
+  for (const key of lists) {
+    const list = data[key];
+    if (!Array.isArray(list)) out.push(`"${key}" is not a list`);
+    else if (list.some((x) => !isObj(x))) out.push(`"${key}" contains something that is not an object`);
+  }
+  for (const key of ['absences', 'covers']) {
+    const list = data[key];
+    if (list !== undefined && (!Array.isArray(list) || list.some((x) => !isObj(x)))) out.push(`"${key}" is not a list of objects`);
+  }
+  if (out.length) return out;
+
+  const s = data as unknown as School;
+  const nDays = s.days.length;
+  const nPeriods = s.periods.length;
+  if (!nDays) out.push('there are no days');
+  if (!nPeriods) out.push('there are no periods');
+
+  const ids = (key: 'subjects' | 'teachers' | 'classes' | 'rooms' | 'lessons' | 'rules'): Set<string> => {
+    const seen = new Set<string>();
+    for (const item of s[key] as { id: string }[]) {
+      if (typeof item.id !== 'string' || !item.id) out.push(`an entry in "${key}" has no id`);
+      else if (seen.has(item.id)) out.push(`"${key}" has the id "${item.id}" twice`);
+      else seen.add(item.id);
+    }
+    return seen;
+  };
+  const subjects = ids('subjects');
+  const teachers = ids('teachers');
+  const classes = ids('classes');
+  const rooms = ids('rooms');
+  const lessons = ids('lessons');
+  ids('rules');
+
+  const slotOk = (slot: unknown): boolean =>
+    Array.isArray(slot) && slot.length === 2 && Number.isInteger(slot[0]) && Number.isInteger(slot[1]) &&
+    slot[0] >= 0 && slot[0] < nDays && slot[1] >= 0 && slot[1] < nPeriods;
+  for (const key of ['teachers', 'classes', 'rooms'] as const) {
+    for (const item of s[key]) {
+      if (typeof item.name !== 'string') out.push(`"${item.id}" in "${key}" has no name`);
+      if (item.blocked !== undefined && (!Array.isArray(item.blocked) || !item.blocked.every(slotOk)))
+        out.push(`"${item.id}" in "${key}" has a blocked time outside the week`);
+    }
+  }
+  const groups = new Map<string, Set<string>>();
+  for (const c of s.classes) {
+    if (c.groups !== undefined && (!Array.isArray(c.groups) || c.groups.some((g) => !isObj(g) || typeof g.id !== 'string'))) {
+      out.push(`class "${c.id}" has a broken group list`);
+      continue;
+    }
+    groups.set(c.id, new Set(c.groups?.map((g) => g.id)));
+  }
+  const blocks = new Map<string, number[]>();
+  for (const l of s.lessons) {
+    if (!subjects.has(l.subjectId)) out.push(`lesson "${l.id}" uses the unknown subject "${l.subjectId}"`);
+    if (!Array.isArray(l.teacherIds)) out.push(`lesson "${l.id}" has no teacher list`);
+    else for (const t of l.teacherIds) if (!teachers.has(t)) out.push(`lesson "${l.id}" uses the unknown teacher "${t}"`);
+    if (!Array.isArray(l.audience)) out.push(`lesson "${l.id}" has no class list`);
+    else
+      for (const a of l.audience) {
+        if (!isObj(a) || !classes.has(a.classId)) out.push(`lesson "${l.id}" uses the unknown class "${String(a?.classId)}"`);
+        else if (a.groupId !== undefined && !groups.get(a.classId)?.has(a.groupId))
+          out.push(`lesson "${l.id}" uses the unknown group "${a.groupId}" of class "${a.classId}"`);
+      }
+    if (l.roomIds !== undefined && !Array.isArray(l.roomIds)) out.push(`lesson "${l.id}" has a broken room list`);
+    else for (const r of l.roomIds ?? []) if (!rooms.has(r)) out.push(`lesson "${l.id}" uses the unknown room "${r}"`);
+    for (const r of Object.values(l.blockRoomIds ?? {}).flat()) if (!rooms.has(r)) out.push(`lesson "${l.id}" uses the unknown room "${r}"`);
+    if (!Array.isArray(l.blocks) || !l.blocks.every((b) => Number.isInteger(b) && b > 0)) out.push(`lesson "${l.id}" has broken block lengths`);
+    else blocks.set(l.id, l.blocks);
+    if (l.week !== undefined && l.week !== 'A' && l.week !== 'B') out.push(`lesson "${l.id}" has the unknown week "${String(l.week)}"`);
+  }
+  const placed = new Set<string>();
+  for (const p of s.plan) {
+    const len = blocks.get(p.lessonId)?.[p.block];
+    const key = `${p.lessonId}#${p.block}`;
+    if (!lessons.has(p.lessonId) || len === undefined) out.push(`the plan places the unknown lesson block "${key}"`);
+    else if (!slotOk([p.day, p.period]) || p.period + len > nPeriods) out.push(`the plan places "${key}" outside the week`);
+    if (placed.has(key)) out.push(`the plan places "${key}" twice`);
+    placed.add(key);
+    if (p.roomId !== undefined && !rooms.has(p.roomId)) out.push(`the plan uses the unknown room "${p.roomId}"`);
+  }
+  for (const r of s.rules) if (typeof r.type !== 'string') out.push(`rule "${r.id}" has no type`);
+  for (const a of s.absences ?? [])
+    if (!ISO_DATE.test(a.from) || !ISO_DATE.test(a.to)) out.push(`absence "${a.id}" has a broken date`);
+  for (const c of s.covers ?? []) {
+    if (!ISO_DATE.test(c.date)) out.push('a substitution has a broken date');
+    if (!lessons.has(c.lessonId)) out.push(`a substitution uses the unknown lesson "${c.lessonId}"`);
+    if (c.teacherId !== undefined && !teachers.has(c.teacherId)) out.push(`a substitution uses the unknown teacher "${c.teacherId}"`);
+  }
+  return out;
+}
+
+/** Parses a saved school. Throws SchoolFormatError with every problem found. */
+export function parseSchool(json: string): School {
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    throw new SchoolFormatError(['the file is not JSON']);
+  }
+  const problems = schoolProblems(data);
+  if (problems.length) throw new SchoolFormatError(problems);
+  return data as School;
+}
+
+export const stringifySchool = (school: School): string => JSON.stringify(school, null, 2) + '\n';

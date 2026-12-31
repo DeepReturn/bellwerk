@@ -1,0 +1,134 @@
+import { compile, type Compiled } from './compile.js';
+import type { School } from './model.js';
+import { getRule, resolveParams } from './rules/index.js';
+
+/**
+ * Finds out, before any planning, why a timetable can't work. Each finding is
+ * a proof, not a guess: the numbers in it can't be made to fit.
+ */
+export type Finding =
+  /** One lesson block has no possible start at all. */
+  | { code: 'noStart'; lessonId: string; block: number }
+  /** A teacher or class has more lessons than free periods. */
+  | { code: 'overloaded'; kind: 'teacher' | 'class'; id: string; groupIds?: string[]; needed: number; available: number }
+  /** Two people share more lessons than they have common free periods. */
+  | { code: 'pairOverloaded'; ids: [string, string]; needed: number; available: number }
+  /** A set of rooms can't hold all the lessons that need one of them. */
+  | { code: 'roomsOverloaded'; roomIds: string[]; needed: number; available: number }
+  /** More blocks than days, although they may not share a day. */
+  | { code: 'notEnoughDays'; lessonId: string; needed: number; available: number }
+  /** A daily limit times the working days is less than the lessons. */
+  | { code: 'dailyLimit'; kind: 'teacher' | 'class'; id: string; ruleId: string; needed: number; available: number }
+  /** Lessons that must run in parallel share a teacher or students. */
+  | { code: 'parallelClash'; lessonIds: string[]; id: string };
+
+function countFree(c: Compiled, resources: number[], day?: number): number {
+  let free = 0;
+  for (let s = 0; s < c.slots; s++) {
+    if (day !== undefined && Math.floor(s / c.periods) !== day) continue;
+    if (resources.every((r) => !c.blocked[r * c.slots + s])) free++;
+  }
+  return free;
+}
+
+export function diagnose(school: School): Finding[] {
+  const c = compile(school);
+  const out: Finding[] = [];
+  const seen = new Set<string>();
+  const add = (f: Finding): void => {
+    const key = JSON.stringify(f);
+    if (!seen.has(key)) out.push(f);
+    seen.add(key);
+  };
+  const lessonId = (li: number): string => school.lessons[li]!.id;
+
+  for (const a of c.activities) {
+    if (!a.physicalStarts.length) for (const p of a.parts) add({ code: 'noStart', lessonId: lessonId(p.lesson), block: p.block });
+    if (a.parts.length > 1) {
+      const users = new Map<string, string[]>();
+      for (const p of a.parts) {
+        const l = school.lessons[p.lesson]!;
+        for (const t of l.teacherIds) users.set(t, [...(users.get(t) ?? []), l.id]);
+      }
+      for (const [id, lessonIds] of users) if (lessonIds.length > 1) add({ code: 'parallelClash', lessonIds, id });
+    }
+  }
+
+  const load = new Array<number>(c.resources.length).fill(0);
+  const pairs = new Map<string, number>();
+  for (const a of c.activities) {
+    for (const r of a.resources) load[r]! += a.length;
+    const teachers = a.resources.filter((r) => c.resources[r]!.kind === 'teacher');
+    const cohorts = a.resources.filter((r) => c.resources[r]!.kind === 'cohort');
+    for (const t of teachers) for (const k of cohorts) if (c.resources[t]!.week === c.resources[k]!.week) pairs.set(`${t} ${k}`, (pairs.get(`${t} ${k}`) ?? 0) + a.length);
+  }
+  c.resources.forEach((r, i) => {
+    if (r.kind === 'room' || !load[i]) return;
+    const kind = r.kind === 'teacher' ? ('teacher' as const) : ('class' as const);
+    const id = r.kind === 'teacher' ? r.id : r.classIds[0]!;
+    const available = countFree(c, [i]);
+    if (load[i]! > available) add({ code: 'overloaded', kind, id, ...(r.groupIds.length ? { groupIds: r.groupIds } : {}), needed: load[i]!, available });
+
+    for (const rule of school.rules) {
+      if (rule.disabled || !rule.required || rule.type !== `${kind}.maxPerDay`) continue;
+      const ids = kind === 'teacher' ? rule.on?.teacherIds : rule.on?.classIds;
+      if (ids && !ids.includes(id)) continue;
+      const max = resolveParams(getRule(rule.type)!, rule.params, school).max as number;
+      let room = 0;
+      for (let d = 0; d < c.days; d++) room += Math.min(max, countFree(c, [i], d));
+      if (load[i]! > room) add({ code: 'dailyLimit', kind, id, ruleId: rule.id, needed: load[i]!, available: room });
+    }
+  });
+  for (const [key, needed] of pairs) {
+    const [t, k] = key.split(' ').map(Number) as [number, number];
+    const available = countFree(c, [t, k]);
+    // Skip when one of the two is overloaded anyway, that finding says it better.
+    if (needed > available && load[t]! <= countFree(c, [t]) && load[k]! <= countFree(c, [k]))
+      add({ code: 'pairOverloaded', ids: [c.resources[t]!.id, c.resources[k]!.classIds[0]!], needed, available });
+  }
+
+  // Rooms: every lesson whose choices lie inside a set of rooms has to fit into that set.
+  for (let w = 0; w < c.weeks; w++) {
+    const sets = new Map<string, number[]>();
+    const demands: { rooms: number[]; length: number }[] = [];
+    for (const a of c.activities) {
+      if (!a.weeks.includes(w)) continue;
+      for (const p of a.parts) {
+        if (!p.rooms.length) continue;
+        const rooms = [...new Set(p.rooms)].sort((x, y) => x - y);
+        sets.set(rooms.join(), rooms);
+        demands.push({ rooms, length: a.length });
+      }
+    }
+    const candidates = new Map(sets);
+    const list = [...sets.values()];
+    if (list.length <= 60)
+      for (const a of list) for (const b of list) if (a.some((r) => b.includes(r))) {
+        const u = [...new Set([...a, ...b])].sort((x, y) => x - y);
+        candidates.set(u.join(), u);
+      }
+    const tight: number[][] = [];
+    for (const rooms of [...candidates.values()].sort((a, b) => a.length - b.length)) {
+      if (tight.some((t) => t.every((r) => rooms.includes(r)))) continue;
+      const inside = new Set(rooms);
+      const needed = demands.reduce((n, d) => (d.rooms.every((r) => inside.has(r)) ? n + d.length : n), 0);
+      const available = rooms.reduce((n, r) => n + countFree(c, [r * c.weeks + w]), 0);
+      if (needed <= available) continue;
+      tight.push(rooms);
+      add({ code: 'roomsOverloaded', roomIds: rooms.map((r) => c.resources[r * c.weeks]!.id), needed, available });
+    }
+  }
+
+  for (const rule of school.rules) {
+    if (rule.disabled || !rule.required || rule.type !== 'lesson.spread' || rule.on?.blocks) continue;
+    for (const [li, l] of school.lessons.entries()) {
+      if (rule.on?.lessonIds && !rule.on.lessonIds.includes(l.id)) continue;
+      if (rule.on?.subjectIds && !rule.on.subjectIds.includes(l.subjectId)) continue;
+      if (rule.on?.classIds && !l.audience.some((a) => rule.on!.classIds!.includes(a.classId))) continue;
+      if (rule.on?.teacherIds && !l.teacherIds.some((t) => rule.on!.teacherIds!.includes(t))) continue;
+      const days = new Set(c.lessonActivities[li]!.flatMap((a) => c.activities[a]!.physicalStarts.map((s) => Math.floor(s / c.periods))));
+      if (l.blocks.length > days.size) add({ code: 'notEnoughDays', lessonId: l.id, needed: l.blocks.length, available: days.size });
+    }
+  }
+  return out;
+}

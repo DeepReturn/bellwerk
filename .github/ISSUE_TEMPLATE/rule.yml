@@ -1,0 +1,16 @@
+name: A rule my school needs
+description: Something a timetable has to respect that Bellwerk doesn't know yet
+labels: [rule]
+body:
+  - type: textarea
+    attributes:
+      label: The rule in one or two sentences
+      placeholder: No teacher has the last period on Friday more than every second week.
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: An example of a plan that breaks it
+  - type: dropdown
+    attributes:
+      label: Is it a must or a wish?
+      options: [Must, Wish]

@@ -1,0 +1,716 @@
+import { compile, type Activity, type Compiled } from './compile.js';
+import { buildEvaluators, REQUIRED_FACTOR, type EvaluatorSet } from './evaluate.js';
+import type { Placement, School } from './model.js';
+import { State } from './state.js';
+
+/**
+ * The planner.
+ *
+ * It works in two phases that share the same moves:
+ *
+ * 1. Fill. Take an unplaced block, put it where it hurts least, and throw out
+ *    whatever was in the way. Blocks that keep getting thrown out become more
+ *    expensive to displace, so the search leaves dead ends on its own.
+ * 2. Improve. Simulated annealing. Move a block that takes part in a broken
+ *    rule, find new places for the blocks it pushed out, and keep the result
+ *    when it is better or, early on, not much worse.
+ */
+
+export interface SolveOptions {
+  /** Time budget in milliseconds. Default 20 000. */
+  timeMs?: number;
+  /** Stop after this many moves instead, for repeatable results. */
+  maxMoves?: number;
+  /** Same seed and same maxMoves give the same plan. */
+  seed?: number;
+  /** Start from the plan in the school instead of from scratch. */
+  keepPlan?: boolean;
+}
+
+export interface Score {
+  /** Lesson blocks without a place. */
+  unplaced: number;
+  /** Penalty points of broken required rules. */
+  required: number;
+  /** Weighted penalty points of broken wishes. */
+  wishes: number;
+}
+
+export interface Progress extends Score {
+  phase: 'fill' | 'improve' | 'done';
+  moves: number;
+  /** 0 to 1. */
+  progress: number;
+}
+
+export interface UnplacedBlock {
+  lessonId: string;
+  block: number;
+  /** Lessons that competed for the same times most often. */
+  rivals: string[];
+}
+
+export interface Solution extends Score {
+  plan: Placement[];
+  unplacedBlocks: UnplacedBlock[];
+  moves: number;
+}
+
+export const compareScore = (a: Score, b: Score): number =>
+  a.unplaced - b.unplaced || a.required - b.required || a.wishes - b.wishes;
+
+/** Small, fast, seedable random numbers (mulberry32). */
+function random(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const UNPLACED_COST = 1000;
+/** Start temperatures of the cooling rounds and where each one ends. Found by trying on real school files. */
+const HEAT = [30, 10, 5];
+const COLD = 0.4;
+
+export class Solver {
+  private readonly c: Compiled;
+  private readonly state: State;
+  private readonly evals: EvaluatorSet;
+  private readonly cost: Float64Array;
+  private total = 0;
+  private readonly rand: () => number;
+
+  private readonly movable: number[];
+  /** Evaluators of the "at most so many days" rule. */
+  private readonly dayRules: number[];
+  private readonly unplaced: number[] = [];
+  private readonly unplacedAt: Int32Array;
+  private readonly weight: Float64Array;
+  private readonly difficulty: Float64Array;
+  private readonly rivals = new Map<number, Map<number, number>>();
+
+  private readonly mark: Int32Array;
+  private marker = 0;
+  /** Results of the last `probe`. */
+  private readonly clash: number[] = [];
+  private readonly picked: number[] = [];
+
+  private best: { start: Int32Array; room: Int32Array; score: Score };
+  /** Set near the end when some blocks still have no place: better a broken rule than a missing lesson. */
+  private relaxed = false;
+  private phase: Progress['phase'] = 'fill';
+  private moves = 0;
+  private sinceBest = 0;
+  private fewest = Infinity;
+  private elapsed = 0;
+  private improveFrom = 0;
+  private readonly timeMs: number;
+  private readonly maxMoves: number;
+
+  constructor(
+    readonly school: School,
+    options: SolveOptions = {},
+  ) {
+    this.timeMs = options.maxMoves === undefined ? (options.timeMs ?? 20_000) : Infinity;
+    this.maxMoves = options.maxMoves ?? Infinity;
+    this.rand = random(options.seed ?? 1);
+    this.c = compile(school);
+    this.state = new State(this.c);
+    this.evals = buildEvaluators(this.c, this.state);
+    this.cost = new Float64Array(this.evals.list.length);
+    this.mark = new Int32Array(this.c.activities.length);
+    this.weight = new Float64Array(this.c.activities.length).fill(1);
+    this.unplacedAt = new Int32Array(this.c.activities.length).fill(-1);
+
+    const load = new Float64Array(this.c.resources.length);
+    for (const a of this.c.activities) for (const r of a.resources) load[r]! += a.length;
+    this.difficulty = Float64Array.from(this.c.activities, (a) => {
+      const busiest = a.resources.reduce((m, r) => Math.max(m, load[r]!), 0);
+      return (busiest * a.length * (1 + 0.2 * a.resources.length)) / Math.max(1, a.starts.length);
+    });
+
+    this.state.loadPlan(school.plan, (p) => !!p.locked);
+    if (options.keepPlan) this.loadFree(school.plan);
+    this.movable = this.c.activities.filter((a) => a.lockedStart < 0 && a.starts.length > 0).map((a) => a.index);
+    for (const a of this.c.activities) if (this.state.start[a.index]! < 0) this.park(a.index);
+    this.dayRules = this.evals.list.flatMap((e, i) => (e.rule.type === 'teacher.maxDays' ? [i] : []));
+    this.evals.list.forEach((e, i) => {
+      this.cost[i] = e.run() * e.factor;
+      this.total += this.cost[i]!;
+    });
+    this.best = { start: this.state.start.slice(), room: this.state.room.slice(), score: this.score() };
+  }
+
+  /** Loads the unlocked part of a plan, leaving out blocks that clash. */
+  private loadFree(plan: Placement[]): void {
+    const want = new State(this.c);
+    want.loadPlan(plan, (p) => !p.locked);
+    for (const a of this.c.activities) {
+      const s = want.start[a.index]!;
+      if (s < 0 || this.state.start[a.index]! >= 0 || !a.starts.includes(s)) continue;
+      const wanted = a.parts.map((_, i) => want.room[a.firstPart + i]!);
+      if (this.probe(a, s, wanted) && !this.clash.length) this.state.place(a.index, s, this.picked);
+    }
+  }
+
+  private park(a: number): void {
+    this.unplacedAt[a] = this.unplaced.length;
+    this.unplaced.push(a);
+  }
+  private unpark(a: number): void {
+    const at = this.unplacedAt[a]!;
+    const last = this.unplaced.pop()!;
+    if (last !== a) {
+      this.unplaced[at] = last;
+      this.unplacedAt[last] = at;
+    }
+    this.unplacedAt[a] = -1;
+  }
+
+  /**
+   * Finds out what is in the way of putting `a` at `s`, and picks rooms.
+   * Returns false when something that can't move is in the way.
+   */
+  private probe(a: Activity, s: number, preferred?: number[]): boolean {
+    const { busy } = this.state;
+    const { slots, weeks, blocked, activities } = this.c;
+    this.clash.length = 0;
+    this.picked.length = 0;
+    const m = ++this.marker;
+    for (const r of a.resources)
+      for (let k = 0; k < a.length; k++) {
+        const other = busy[r * slots + s + k]! - 1;
+        if (other < 0 || other === a.index || this.mark[other] === m) continue;
+        if (activities[other]!.lockedStart >= 0) return false;
+        this.mark[other] = m;
+        this.clash.push(other);
+      }
+    if (!this.relaxed) {
+      const { periods } = this.c;
+      const day = Math.floor(s / periods);
+      for (const { activity: other, days } of a.apart) {
+        const at = this.state.start[other]!;
+        if (at < 0 || this.mark[other] === m) continue;
+        if (days ? Math.abs(Math.floor(at / periods) - day) >= days : at >= s + a.length || at + activities[other]!.length <= s) continue;
+        if (activities[other]!.lockedStart >= 0) return false;
+        this.mark[other] = m;
+        this.clash.push(other);
+      }
+    }
+    for (let i = 0; i < a.parts.length; i++) {
+      const rooms = a.parts[i]!.rooms;
+      if (!rooms.length) {
+        this.picked.push(-1);
+        continue;
+      }
+      let bestRoom = -1;
+      let bestCost = Infinity;
+      for (let j = 0; j < rooms.length && bestCost > 0; j++) {
+        const room = preferred && j === 0 && rooms.includes(preferred[i]!) ? preferred[i]! : rooms[j]!;
+        if (this.picked.includes(room)) continue;
+        let cost = 0;
+        search: for (const w of a.weeks)
+          for (let k = 0; k < a.length; k++) {
+            const cell = (room * weeks + w) * slots + s + k;
+            const other = busy[cell]! - 1;
+            if (blocked[cell] || (other >= 0 && activities[other]!.lockedStart >= 0)) {
+              cost = Infinity;
+              break search;
+            }
+            if (other >= 0 && other !== a.index && this.mark[other] !== m) cost += this.weight[other]!;
+          }
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestRoom = room;
+        }
+      }
+      if (bestRoom < 0) return false;
+      this.picked.push(bestRoom);
+      if (bestCost > 0)
+        for (const w of a.weeks)
+          for (let k = 0; k < a.length; k++) {
+            const other = busy[(bestRoom * weeks + w) * slots + s + k]! - 1;
+            if (other >= 0 && other !== a.index && this.mark[other] !== m) {
+              this.mark[other] = m;
+              this.clash.push(other);
+            }
+          }
+    }
+    return true;
+  }
+
+  /** Change in rule cost if `a` were placed at `s`, assuming the way is free. */
+  private delta(a: Activity, s: number, rooms: number[]): number {
+    this.state.place(a.index, s, rooms);
+    let d = 0;
+    for (const e of this.evals.ofActivity[a.index]!) d += this.evals.list[e]!.run() * this.evals.list[e]!.factor - this.cost[e]!;
+    this.state.remove(a.index);
+    return d;
+  }
+
+  private rescore(activity: number): void {
+    for (const e of this.evals.ofActivity[activity]!) {
+      const now = this.evals.list[e]!.run() * this.evals.list[e]!.factor;
+      this.total += now - this.cost[e]!;
+      this.cost[e] = now;
+    }
+  }
+
+  private score(): Score {
+    let required = 0;
+    let wishes = 0;
+    this.evals.list.forEach((e, i) => {
+      if (e.instance.required) required += this.cost[i]! / REQUIRED_FACTOR;
+      else wishes += this.cost[i]!;
+    });
+    let unplaced = 0;
+    for (const a of this.unplaced) unplaced += this.c.activities[a]!.parts.length;
+    const round = (n: number): number => Math.round(n * 1000) / 1000;
+    return { unplaced, required: round(required), wishes: round(wishes) };
+  }
+
+  private bestCost = Infinity;
+  private remember(): void {
+    const cost = this.total + this.unplaced.length * UNPLACED_COST * 1000;
+    if (cost >= this.bestCost - 1e-9) return;
+    this.bestCost = cost;
+    this.best = { start: this.state.start.slice(), room: this.state.room.slice(), score: this.score() };
+  }
+
+  private restoreBest(): void {
+    for (const a of this.c.activities) this.state.remove(a.index);
+    this.unplaced.length = 0;
+    this.unplacedAt.fill(-1);
+    for (const a of this.c.activities) {
+      const s = this.best.start[a.index]!;
+      if (s < 0) this.park(a.index);
+      else this.state.place(a.index, s, this.best.room.subarray(a.firstPart, a.firstPart + a.parts.length));
+    }
+    this.total = 0;
+    this.evals.list.forEach((e, i) => {
+      this.cost[i] = e.run() * e.factor;
+      this.total += this.cost[i]!;
+    });
+  }
+
+  private pickUnplaced(): Activity | undefined {
+    let best = -1;
+    let value = -1;
+    for (let i = 0; i < 4; i++) {
+      const a = this.unplaced[Math.floor(this.rand() * this.unplaced.length)]!;
+      const v = this.c.activities[a]!.starts.length ? this.difficulty[a]! * this.weight[a]! : -1;
+      if (v > value) {
+        value = v;
+        best = a;
+      }
+    }
+    return best < 0 ? undefined : this.c.activities[best]!;
+  }
+
+  private fillStep(): void {
+    const a = this.pickUnplaced();
+    if (!a) return;
+    let bestSlot = -1;
+    let bestValue = Infinity;
+    let bestRooms: number[] = [];
+    let bestClash: number[] = [];
+    for (const s of a.starts) {
+      if (!this.probe(a, s)) continue;
+      let value = this.rand() * 0.5;
+      for (const o of this.clash) value += 20 * this.weight[o]!;
+      if (value >= bestValue) continue;
+      const rooms = this.picked.slice();
+      const clash = this.clash.slice();
+      // Rules count for little here, because half a plan always has gaps.
+      if (!clash.length) value += Math.max(-10, this.delta(a, s, rooms) * 0.1);
+      if (value < bestValue) {
+        bestValue = value;
+        bestSlot = s;
+        bestRooms = rooms;
+        bestClash = clash;
+      }
+    }
+    if (bestSlot < 0) {
+      // Locked lessons block every time. Try the others and come back later.
+      this.weight[a.index]! *= 0.5;
+      return;
+    }
+    for (const o of bestClash) {
+      this.state.remove(o);
+      this.rescore(o);
+      this.park(o);
+      this.weight[o]! += 0.3;
+      this.noteRival(a.index, o);
+    }
+    this.state.place(a.index, bestSlot, bestRooms);
+    this.unpark(a.index);
+    this.rescore(a.index);
+  }
+
+  private noteRival(a: number, b: number): void {
+    for (const [x, y] of [[a, b], [b, a]] as const) {
+      let m = this.rivals.get(x);
+      if (!m) this.rivals.set(x, (m = new Map()));
+      m.set(y, (m.get(y) ?? 0) + 1);
+    }
+  }
+
+  // --- improve phase ---
+
+  private readonly trail: { activity: number; start: number; rooms: number[] }[] = [];
+  private readonly costTrail: [number, number][] = [];
+  private touched = new Int32Array(0);
+  private touchMark = 0;
+
+  private lift(activity: number): void {
+    const a = this.c.activities[activity]!;
+    const rooms: number[] = [];
+    for (let i = 0; i < a.parts.length; i++) rooms.push(this.state.room[a.firstPart + i]!);
+    this.trail.push({ activity, start: this.state.start[activity]!, rooms });
+    this.state.remove(activity);
+  }
+
+  private rescoreTrailed(activity: number): void {
+    for (const e of this.evals.ofActivity[activity]!) {
+      const now = this.evals.list[e]!.run() * this.evals.list[e]!.factor;
+      if (now === this.cost[e]) continue;
+      if (this.touched[e] !== this.touchMark) {
+        this.touched[e] = this.touchMark;
+        this.costTrail.push([e, this.cost[e]!]);
+      }
+      this.total += now - this.cost[e]!;
+      this.cost[e] = now;
+    }
+  }
+
+  private undo(): void {
+    for (const t of this.trail) this.state.remove(t.activity);
+    for (const t of this.trail) if (t.start >= 0) this.state.place(t.activity, t.start, t.rooms);
+    for (const [e, was] of this.costTrail) {
+      this.total += was - this.cost[e]!;
+      this.cost[e] = was;
+    }
+  }
+
+  /** Finds the best clash-free place. Looks at `slotHint` first. */
+  private reinsert(activity: number, slotHint: number, avoid: number): boolean {
+    const a = this.c.activities[activity]!;
+    let bestValue = Infinity;
+    let bestSlot = -1;
+    let bestRooms: number[] = [];
+    const n = a.starts.length;
+    const offset = Math.floor(this.rand() * n);
+    let looked = 0;
+    for (let i = -1; i < n && looked < 14; i++) {
+      const s = i < 0 ? slotHint : a.starts[(offset + i) % n]!;
+      if (s === avoid || (i < 0 && !a.starts.includes(s))) continue;
+      if (!this.probe(a, s) || this.clash.length) continue;
+      looked++;
+      const rooms = this.picked.slice();
+      const v = this.delta(a, s, rooms);
+      if (v < bestValue) {
+        bestValue = v;
+        bestSlot = s;
+        bestRooms = rooms;
+      }
+    }
+    if (bestSlot < 0) return false;
+    this.state.place(activity, bestSlot, bestRooms);
+    this.rescoreTrailed(activity);
+    return true;
+  }
+
+  private pickForImprove(): Activity {
+    const { rand } = this;
+    if (this.unplaced.length && rand() < 0.3) {
+      const a = this.c.activities[this.unplaced[Math.floor(rand() * this.unplaced.length)]!]!;
+      if (a.starts.length && a.lockedStart < 0) return a;
+    }
+    if (rand() < 0.75) {
+      // Random probing finds a broken rule fast while there are many. The scan covers the end game.
+      const n = this.evals.list.length;
+      let e = -1;
+      let heaviest = 0;
+      for (let i = 0; i < 12; i++) {
+        const x = Math.floor(rand() * n);
+        if (this.cost[x]! > heaviest) {
+          heaviest = this.cost[x]!;
+          e = x;
+        }
+      }
+      if (e < 0 && n) {
+        const from = Math.floor(rand() * n);
+        for (let i = 0; i < n && e < 0; i++) if (this.cost[(from + i) % n]! > 0) e = (from + i) % n;
+      }
+      if (e >= 0) {
+        const candidates = this.activitiesOfEval(e);
+        const aimed = rand() < 0.4 ? this.fillHole(e, candidates) : undefined;
+        if (aimed) return aimed;
+        const a = this.c.activities[candidates[Math.floor(rand() * candidates.length)]!]!;
+        if (a.lockedStart < 0 && a.starts.length) return a;
+      }
+    }
+    return this.c.activities[this.movable[Math.floor(rand() * this.movable.length)]!]!;
+  }
+
+  /** Gaps and late starts are mended by moving something in, not by moving their neighbours. */
+  private fillHole(e: number, candidates: number[]): Activity | undefined {
+    const { resource } = this.evals.list[e]!;
+    if (resource < 0) return undefined;
+    const { slots, periods, days, activities } = this.c;
+    const from = Math.floor(this.rand() * days);
+    let hole = -1;
+    for (let i = 0; i < days && hole < 0; i++) {
+      const d = (from + i) % days;
+      const last = this.state.dayLast(resource, d);
+      const at = Math.floor(this.rand() * (last + 1));
+      for (let k = 0; k <= last; k++) {
+        const s = d * periods + ((at + k) % (last + 1));
+        if (!this.state.busy[resource * slots + s] && !this.c.blocked[resource * slots + s]) {
+          hole = s;
+          break;
+        }
+      }
+    }
+    if (hole < 0) return undefined;
+    for (let i = 0; i < 6; i++) {
+      const a = activities[candidates[Math.floor(this.rand() * candidates.length)]!]!;
+      if (a.lockedStart >= 0 || !a.starts.includes(hole)) continue;
+      this.aim = hole;
+      return a;
+    }
+    return undefined;
+  }
+
+  private evalActivities: number[][] | undefined;
+  private activitiesOfEval(e: number): number[] {
+    if (!this.evalActivities) {
+      this.evalActivities = this.evals.list.map(() => []);
+      this.evals.ofActivity.forEach((list, a) => list.forEach((x) => this.evalActivities![x]!.push(a)));
+    }
+    return this.evalActivities[e]!;
+  }
+
+  /** Slot that would mend the broken rule `pickForImprove` found, or -1. */
+  private aim = -1;
+
+  private improveStep(temperature: number): void {
+    this.aim = -1;
+    const a = this.pickForImprove();
+    const old = this.state.start[a.index]!;
+    if (a.starts.length < 2 && old >= 0 && !a.parts.some((p) => p.rooms.length > 1)) return;
+    // Look at a few targets and take the most promising one.
+    let target = -1;
+    let fewest = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const s = i === 0 && this.aim >= 0 ? this.aim : a.starts[Math.floor(this.rand() * a.starts.length)]!;
+      if (s === old || !this.probe(a, s) || this.clash.length > 6) continue;
+      const v = this.clash.length + this.rand() * 2;
+      if (v < fewest) {
+        fewest = v;
+        target = s;
+      }
+    }
+    if (target < 0) return;
+    this.probe(a, target);
+    const rooms = this.picked.slice();
+    const clash = this.clash.slice().sort((x, y) => this.c.activities[y]!.length - this.c.activities[x]!.length);
+
+    this.trail.length = 0;
+    this.costTrail.length = 0;
+    this.touchMark++;
+    const before = this.total;
+    this.lift(a.index);
+    for (const o of clash) this.lift(o);
+    this.state.place(a.index, target, rooms);
+    this.rescoreTrailed(a.index);
+    for (const o of clash) this.rescoreTrailed(o);
+
+    const homeless: number[] = [];
+    for (const o of clash) if (!this.reinsert(o, old, target)) homeless.push(o);
+    // A block may take the place of an unplaced one, but never leave more unplaced than before.
+    if (homeless.length > (old < 0 ? 1 : 0)) {
+      this.undo();
+      return;
+    }
+    let change = this.total - before;
+    if (old < 0 && !homeless.length) change -= UNPLACED_COST;
+    if (change > 0 && this.rand() >= Math.exp(-change / temperature)) {
+      this.undo();
+      return;
+    }
+    if (old < 0) this.unpark(a.index);
+    for (const o of homeless) this.park(o);
+  }
+
+  /** Clears one day for a teacher who should work fewer days. Single moves rarely get there. */
+  private clearDayStep(temperature: number): void {
+    const wanted = this.dayRules[Math.floor(this.rand() * this.dayRules.length)]!;
+    if (!(this.cost[wanted]! > 0)) return;
+    const { resource } = this.evals.list[wanted]!;
+    const { days, periods, slots, activities } = this.c;
+    let day = -1;
+    let lightest = Infinity;
+    for (let d = 0; d < days; d++) {
+      const n = this.state.dayCount(resource, d) * (1 + this.rand());
+      if (n > 0 && n < lightest) {
+        lightest = n;
+        day = d;
+      }
+    }
+    if (day < 0) return;
+    const moving = new Set<number>();
+    for (let p = 0; p < periods; p++) {
+      const a = this.state.busy[resource * slots + day * periods + p]! - 1;
+      if (a >= 0) moving.add(a);
+    }
+    if ([...moving].some((a) => activities[a]!.lockedStart >= 0)) return;
+    this.trail.length = 0;
+    this.costTrail.length = 0;
+    this.touchMark++;
+    const before = this.total;
+    const homeless: { activity: number; hint: number }[] = [];
+    for (const a of moving) this.lift(a);
+    for (const index of moving) {
+      const a = activities[index]!;
+      let bestSlot = -1;
+      let fewest = 3.5;
+      const from = Math.floor(this.rand() * a.starts.length);
+      for (let i = 0; i < a.starts.length && fewest > 0.5; i++) {
+        const s = a.starts[(from + i) % a.starts.length]!;
+        const d = Math.floor(s / periods);
+        // Staying inside the other working days is the whole point.
+        if (d === day || !this.state.dayCount(resource, d)) continue;
+        if (!this.probe(a, s) || this.clash.some((o) => moving.has(o))) continue;
+        const v = this.clash.length + this.rand() * 0.5;
+        if (v < fewest) {
+          fewest = v;
+          bestSlot = s;
+        }
+      }
+      if (bestSlot < 0) return this.undo();
+      this.probe(a, bestSlot);
+      const rooms = this.picked.slice();
+      for (const o of this.clash.slice()) {
+        homeless.push({ activity: o, hint: this.trail.find((t) => t.activity === index)!.start });
+        this.lift(o);
+      }
+      this.state.place(index, bestSlot, rooms);
+    }
+    for (const t of this.trail) this.rescoreTrailed(t.activity);
+    for (const h of homeless) if (!this.reinsert(h.activity, h.hint, -1)) return this.undo();
+    const change = this.total - before;
+    if (change > 0 && this.rand() >= Math.exp(-change / temperature)) this.undo();
+  }
+
+  private stepBudget(): number {
+    return this.maxMoves < Infinity ? this.moves / this.maxMoves : this.elapsed / this.timeMs;
+  }
+
+  private get solvable(): boolean {
+    return this.unplaced.some((a) => this.c.activities[a]!.starts.length > 0);
+  }
+
+  /** Works for about `ms` milliseconds. Returns true when it is finished. */
+  run(ms = 50): boolean {
+    if (this.phase === 'done') return true;
+    if (!this.touched.length) this.touched = new Int32Array(this.evals.list.length);
+    const began = performance.now();
+    const elapsedBefore = this.elapsed;
+    for (;;) {
+      // The clock is slow compared to a move, so only look at it now and then.
+      if (this.moves % 32 === 0) {
+        const now = performance.now();
+        this.elapsed = elapsedBefore + now - began;
+        if (this.elapsed >= this.timeMs || this.moves >= this.maxMoves) {
+          this.finish();
+          return true;
+        }
+        if (now - began >= ms) return false;
+      }
+      this.moves++;
+      if (this.phase === 'fill') {
+        if (this.solvable) this.fillStep();
+        if (this.unplaced.length < this.fewest) {
+          this.fewest = this.unplaced.length;
+          this.sinceBest = 0;
+        } else this.sinceBest++;
+        this.remember();
+        const stuck = this.sinceBest > 4000 + 20 * this.c.activities.length;
+        if (!this.solvable || (stuck && this.stepBudget() > 0.15) || this.stepBudget() > 0.5) {
+          if (this.unplaced.length) this.restoreBest();
+          this.phase = 'improve';
+          this.improveFrom = this.stepBudget();
+          if (!this.movable.length) {
+            this.finish();
+            return true;
+          }
+        }
+      } else {
+        const t = (this.stepBudget() - this.improveFrom) / Math.max(1e-9, 1 - this.improveFrom);
+        // Three rounds of cooling: the later ones start from a good plan and shake it less.
+        const round = Math.min(2, Math.floor(t * 3));
+        const within = t * 3 - round;
+        const hot = HEAT[round]!;
+        if (round === 2 && !this.relaxed && this.unplaced.length) {
+          this.restoreBest();
+          this.relaxed = true;
+          for (const a of this.c.activities) a.starts = a.physicalStarts;
+        }
+        const temperature = hot * Math.pow(COLD / hot, Math.min(1, within));
+        if (this.dayRules.length && this.rand() < 0.3) this.clearDayStep(temperature);
+        else this.improveStep(temperature);
+        this.remember();
+        if (this.total < 1e-6 && !this.solvable) {
+          this.finish();
+          return true;
+        }
+      }
+    }
+  }
+
+  private finish(): void {
+    this.remember();
+    this.restoreBest();
+    this.phase = 'done';
+  }
+
+  progress(): Progress {
+    return { ...this.best.score, phase: this.phase, moves: this.moves, progress: this.phase === 'done' ? 1 : Math.min(1, this.stepBudget()) };
+  }
+
+  /** The best plan so far. Can be called at any time. */
+  solution(): Solution {
+    const snapshot = new State(this.c);
+    for (const a of this.c.activities) {
+      const s = this.best.start[a.index]!;
+      if (s >= 0) snapshot.place(a.index, s, this.best.room.subarray(a.firstPart, a.firstPart + a.parts.length));
+    }
+    const lessonId = (activity: number): string => this.school.lessons[this.c.activities[activity]!.parts[0]!.lesson]!.id;
+    const unplacedBlocks: UnplacedBlock[] = [];
+    for (const a of this.c.activities) {
+      if (this.best.start[a.index]! >= 0) continue;
+      const rivals = [...(this.rivals.get(a.index) ?? [])].sort((x, y) => y[1] - x[1]).map(([o]) => lessonId(o));
+      for (const p of a.parts)
+        unplacedBlocks.push({ lessonId: this.school.lessons[p.lesson]!.id, block: p.block, rivals: [...new Set(rivals)].slice(0, 5) });
+    }
+    return { ...this.best.score, plan: snapshot.toPlan(), unplacedBlocks, moves: this.moves };
+  }
+}
+
+/** Plans a school and gives the event loop some air in between. */
+export async function solve(
+  school: School,
+  options: SolveOptions & { onProgress?: (p: Progress) => void; signal?: AbortSignal } = {},
+): Promise<Solution> {
+  const solver = new Solver(school, options);
+  while (!solver.run(40) && !options.signal?.aborted) {
+    options.onProgress?.(solver.progress());
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  options.onProgress?.(solver.progress());
+  return solver.solution();
+}

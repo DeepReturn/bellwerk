@@ -1,0 +1,160 @@
+import { lessonRule, type LessonRule } from './types.js';
+
+export const lessonRules: LessonRule<any>[] = [
+  lessonRule({
+    type: 'lesson.spread',
+    scope: 'lesson',
+    params: { days: { kind: 'number', default: 1, min: 1, max: 6 } },
+    check(view, { days }, report) {
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i)) continue;
+        for (let j = i + 1; j < view.size; j++) {
+          if (!view.placed(j)) continue;
+          const missing = days - Math.abs(view.day(i) - view.day(j));
+          if (missing > 0) {
+            bad += missing;
+            report?.([view.at(i), view.at(j)], missing);
+          }
+        }
+      }
+      return bad;
+    },
+  }),
+  lessonRule({
+    type: 'lesson.onlyAt',
+    scope: 'lesson',
+    params: { slots: { kind: 'slots', default: [] } },
+    check(view, { slots }, report) {
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i)) continue;
+        for (let k = 0; k < view.length(i); k++) {
+          let ok = false;
+          for (const s of slots) if (s[0] === view.day(i) && s[1] === view.period(i) + k) ok = true;
+          if (!ok) {
+            bad++;
+            report?.([[view.day(i), view.period(i) + k]]);
+          }
+        }
+      }
+      return bad;
+    },
+  }),
+  lessonRule({
+    type: 'lesson.between',
+    scope: 'lesson',
+    params: { from: { kind: 'period', default: 0 }, to: { kind: 'period', default: 3 } },
+    check(view, { from, to }, report) {
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i)) continue;
+        const p = view.period(i);
+        const off = Math.max(0, from - p) + Math.max(0, p + view.length(i) - 1 - to);
+        if (off) {
+          bad += off;
+          report?.([view.at(i)], off);
+        }
+      }
+      return bad;
+    },
+  }),
+  lessonRule({
+    type: 'lesson.sameRoom',
+    scope: 'lesson',
+    params: { max: { kind: 'number', default: 1, min: 1, max: 6 } },
+    check(view, { max }, report) {
+      let rooms = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i) || view.room(i) < 0) continue;
+        let known = false;
+        for (let j = 0; j < i; j++) if (view.placed(j) && view.room(j) === view.room(i)) known = true;
+        if (known) continue;
+        rooms++;
+        if (rooms > max) report?.([view.at(i)]);
+      }
+      return Math.max(0, rooms - max);
+    },
+  }),
+  lessonRule({
+    type: 'lessons.sameTime',
+    scope: 'lessons',
+    required: true,
+    params: {},
+    check(view, _params, report) {
+      // Compares block 1 with block 1, block 2 with block 2, and so on.
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i)) continue;
+        for (let j = i + 1; j < view.size; j++) {
+          if (!view.placed(j) || view.block(j) !== view.block(i) || view.lesson(j) === view.lesson(i)) continue;
+          if (view.slot(i) !== view.slot(j)) {
+            bad++;
+            report?.([view.at(i), view.at(j)]);
+          }
+          break;
+        }
+      }
+      return bad;
+    },
+  }),
+  lessonRule({
+    type: 'lessons.notAtSameTime',
+    scope: 'lessons',
+    params: {},
+    check(view, _params, report) {
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i)) continue;
+        for (let j = i + 1; j < view.size; j++) {
+          if (!view.placed(j) || view.day(i) !== view.day(j)) continue;
+          const overlap =
+            Math.min(view.period(i) + view.length(i), view.period(j) + view.length(j)) - Math.max(view.period(i), view.period(j));
+          if (overlap > 0) {
+            bad += overlap;
+            report?.([view.at(i), view.at(j)], overlap);
+          }
+        }
+      }
+      return bad;
+    },
+  }),
+  lessonRule({
+    type: 'lessons.notOnSameDay',
+    scope: 'lessons',
+    params: {},
+    check(view, _params, report) {
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i)) continue;
+        for (let j = i + 1; j < view.size; j++)
+          if (view.placed(j) && view.lesson(j) !== view.lesson(i) && view.day(i) === view.day(j)) {
+            bad++;
+            report?.([view.at(i), view.at(j)]);
+          }
+      }
+      return bad;
+    },
+  }),
+  lessonRule({
+    type: 'lessons.backToBack',
+    scope: 'lessons',
+    params: {},
+    check(view, _params, report) {
+      // Block 1 of the second lesson follows block 1 of the first, and so on.
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i)) continue;
+        for (let j = i + 1; j < view.size; j++) {
+          if (view.lesson(j) === view.lesson(i) || view.block(j) !== view.block(i)) continue;
+          if (view.placed(j) && (view.day(i) !== view.day(j) || view.period(j) !== view.period(i) + view.length(i))) {
+            bad++;
+            report?.([view.at(i), view.at(j)]);
+          }
+          break;
+        }
+      }
+      return bad;
+    },
+  }),
+];

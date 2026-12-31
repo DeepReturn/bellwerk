@@ -1,0 +1,147 @@
+// Drives the built app in a real browser. Needs `npm run build` first and the "playwright" package.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { preview } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('..', import.meta.url));
+const server = await preview({ root, preview: { port: 0 } });
+const url = server.resolvedUrls.local[0];
+const browser = await chromium.launch();
+const shots = process.env.SHOTS;
+
+let failed = 0;
+async function test(name, run, { address = url, ...options } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1360, height: 860 }, locale: 'en-GB', acceptDownloads: true, ...options });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('dialog', (d) => d.accept());
+  try {
+    await page.goto(address);
+    await run(page);
+    assert.deepEqual(errors, []);
+    console.log(`ok    ${name}`);
+  } catch (e) {
+    failed++;
+    console.log(`FAIL  ${name}\n${e.stack}`);
+    if (shots) await page.screenshot({ path: `${shots}/fail-${failed}.png` });
+  }
+  await context.close();
+}
+
+const status = (page) => page.getByTestId('status');
+const nav = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click();
+const kept = 'No clashes, all required rules kept';
+async function planDemo(page) {
+  await page.getByRole('button', { name: 'Open the example school' }).click();
+  await page.getByRole('button', { name: 'Plan timetable' }).click();
+  await status(page).filter({ hasText: kept }).waitFor({ timeout: 40_000 });
+  // The status turns green only after the planner has handed over its result.
+  await page.getByRole('button', { name: 'Improve plan' }).waitFor({ timeout: 40_000 });
+}
+
+await Promise.all([
+  test('plans the example, moves a lesson, undoes it and keeps it after a reload', async (page) => {
+    await planDemo(page);
+    if (shots) await page.screenshot({ path: `${shots}/timetable.png` });
+    const card = page.locator('.stack .card').first();
+    await card.click();
+    await page.getByRole('button', { name: 'Take out' }).click();
+    await status(page).filter({ hasText: '1 not placed' }).waitFor();
+    await page.locator('.tray .card').click();
+    await page.locator('.slot.good .target, .slot.warn .target').first().click();
+    assert.equal(await page.locator('.tray').count(), 0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await status(page).filter({ hasText: kept }).waitFor();
+    await page.waitForTimeout(600);
+    await page.reload();
+    await status(page).filter({ hasText: kept }).waitFor();
+  }),
+  test('drags a lesson to another time', async (page) => {
+    await planDemo(page);
+    const card = page.locator('.stack .card').first();
+    const label = await card.innerText();
+    await card.click();
+    const target = page.locator('.slot.warn .target, .slot.good .target').last();
+    const box = await target.boundingBox();
+    await page.keyboard.press('Escape');
+    const from = await card.boundingBox();
+    await page.mouse.move(from.x + 20, from.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 30, box.y + 20, { steps: 12 });
+    await page.mouse.up();
+    const moved = page.locator('.stack .card', { hasText: label.split('\n')[0] });
+    const tops = await moved.evaluateAll((list) => list.map((x) => Math.round(x.getBoundingClientRect().top)));
+    assert.ok(tops.some((y) => Math.abs(y - box.y) < 8), `card is not at the target: ${tops} vs ${box.y}`);
+  }),
+  test('finds substitutes and prints the list', async (page) => {
+    await planDemo(page);
+    await nav(page, 'Substitutions');
+    await page.getByLabel('Date', { exact: true }).fill('2027-01-05');
+    await page.getByLabel('Name').selectOption({ label: 'Beat Keller' });
+    await page.getByRole('button', { name: 'Add absence' }).click();
+    assert.ok((await page.locator('.chip.bad', { hasText: 'Open' }).count()) > 0);
+    await page.getByRole('button', { name: 'Fill in proposals' }).click();
+    assert.equal(await page.locator('.chip.bad', { hasText: 'Open' }).count(), 0);
+    if (shots) { await page.getByRole('button', { name: 'Change' }).first().click(); await page.screenshot({ path: `${shots}/substitutions.png` }); }
+    const [popup] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('button', { name: 'Print list' }).click()]);
+    await popup.waitForLoadState();
+    assert.match(await popup.locator('body').innerText(), /Beat Keller/);
+  }),
+  test('builds a small school by hand', async (page) => {
+    await page.getByRole('button', { name: 'Start empty' }).click();
+    const list = page.locator('.side .list');
+    for (const [section, name] of [['Subjects', 'Maths'], ['Classes', '1a'], ['Teachers', 'Ann'], ['Rooms', 'R1']]) {
+      await list.getByRole('button', { name: section }).click();
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await page.getByLabel('Name', { exact: true }).last().fill(name);
+    }
+    await list.getByRole('button', { name: 'Teachers' }).click();
+    await page.getByRole('button', { name: 'Details' }).click();
+    await page.getByRole('button', { name: 'Monday 1, free' }).click();
+    await page.getByRole('button', { name: 'Monday 1, blocked' }).waitFor();
+    await list.getByRole('button', { name: 'Lessons' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByLabel('Periods per week').fill('2+1+1');
+    for (const name of ['1a', 'Ann', 'R1']) await page.locator('.pick-list').getByText(name, { exact: true }).click();
+    await page.getByRole('button', { name: 'Plan timetable' }).click();
+    await status(page).filter({ hasText: kept }).waitFor({ timeout: 30_000 });
+    assert.equal(await page.locator('.stack .card').count(), 3);
+    await nav(page, 'Rules');
+    await page.getByLabel('Add rule').selectOption({ label: 'Working days, at most' });
+    await page.getByRole('spinbutton', { name: 'At most' }).last().fill('1');
+    await page.locator('.chip.warn', { hasText: 'broken' }).waitFor();
+    if (shots) await page.screenshot({ path: `${shots}/rules.png` });
+  }),
+  test('imports Untis and FET files, reports errors and exports', async (page) => {
+    await page.locator('input[type=file]').setInputFiles({ name: 'broken.fet', mimeType: 'text/xml', buffer: Buffer.from('<fet>') });
+    await page.getByRole('alert').waitFor();
+    await page.locator('input[type=file]').setInputFiles([
+      { name: 'GPU002.TXT', mimeType: 'text/plain', buffer: Buffer.from('1,3,3,3,"7a","M\xfcL","Ma","101"\r\n', 'latin1') },
+      { name: 'GPU001.TXT', mimeType: 'text/plain', buffer: Buffer.from('1,"7a","M\xfcL","Ma","101",1,1\r\n1,"7a","M\xfcL","Ma","101",2,1\r\n1,"7a","M\xfcL","Ma","101",3,1\r\n', 'latin1') },
+    ]);
+    await page.getByText('1 classes, 1 teachers and 1 lessons read.').waitFor();
+    await status(page).filter({ hasText: kept }).waitFor();
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Untis format GPU001' }).click()]);
+    assert.match(await readFile(await file.path(), 'utf8'), /^1,"7a","MüL","Ma","101",1,1/);
+  }),
+  test('works in German on a phone', async (page) => {
+    await page.getByLabel('Language').selectOption('de');
+    await page.getByRole('button', { name: 'Beispielschule öffnen' }).click();
+    await page.getByRole('button', { name: 'Stundenplan berechnen' }).waitFor();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 0, `page is ${overflow}px too wide`);
+  }, { viewport: { width: 390, height: 844 } }),
+  test('runs from the single file without a server', planDemo, { address: new URL('../dist/bellwerk.html', import.meta.url).href, offline: true }),
+]);
+
+await browser.close();
+await server.close();
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);

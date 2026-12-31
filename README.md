@@ -1,0 +1,72 @@
+# Bellwerk
+
+**School timetables and daily substitutions, planned on your own computer. Free and open source.**
+
+![A class timetable in Bellwerk](docs/timetable.png)
+
+Bellwerk is an open source alternative to timetabling programs such as Untis. Enter lessons, teachers and rooms, and it plans the week. It runs in the browser without an account or a server, and the school's data never leaves the computer.
+
+- **Plans the whole week.** Groups across classes, team teaching, double lessons, A and B weeks, several possible rooms, and 23 rules that can each be required or a wish.
+- **Says why it doesn't fit.** If a teacher has more periods than free times, or six classes need the only lab, Bellwerk names it instead of searching forever.
+- **Shows where a lesson can go.** Pick a lesson and every time in the week turns green, yellow or red, with the reason. Then drag it there.
+- **Handles sick calls.** Enter an absence and get ranked substitutes: who is free, knows the class, teaches the subject and has not stepped in too often. Then print the list.
+- **Reads what you have.** FET files, Untis text exports (GPU001 to GPU006 and GPU016) and plain spreadsheets.
+- **Gives it back.** Printable pages, CSV, calendars (.ics), Untis GPU001 and an open JSON format.
+- **English and German.** Another language is one file per package.
+
+> **Status: 0.1, a first version.** No school has planned a real year with it yet. Check a plan before you use it, and please report what doesn't fit your school.
+
+## Try it
+
+You need [Node.js](https://nodejs.org) 22.12 or newer.
+
+```sh
+git clone https://github.com/LucaKern/bellwerk.git
+cd bellwerk
+npm install
+npm run dev
+```
+
+Open the example school and press **Plan timetable**.
+
+`npm run build` also writes `apps/web/dist/bellwerk.html`. That one file is the whole app. It works offline with a double click, so you can put it on a USB stick or a school share.
+
+## Command line
+
+```sh
+npx bellwerk demo -o school.json
+npx bellwerk solve school.json -o planned.json
+npx bellwerk check planned.json
+npx bellwerk export planned.json -o timetables.html
+npx bellwerk absent planned.json --date 2027-02-01 --teacher "Beat Keller"
+```
+
+Bring your own data with `npx bellwerk import <file or folder> -o school.json`. `npx bellwerk template` writes a spreadsheet to fill in.
+
+## Library
+
+```ts
+import { checkPlan, demoSchool, diagnose, solve } from 'bellwerk';
+
+const school = demoSchool();
+console.log(diagnose(school)); // reasons why no plan can work, here none
+const { plan, unplaced } = await solve(school, { timeMs: 10_000 });
+console.log(unplaced, checkPlan({ ...school, plan }).clashes);
+```
+
+The package has no dependencies and runs in Node.js and in browsers. The file format is described in [docs/file-format.md](docs/file-format.md).
+
+## What it can't do yet
+
+- **Very tight schools.** The planner searches for a good plan and does not try every possibility. With many strict rules it can leave a few lessons open or a required rule broken. It always tells you which.
+- **Untis imports are partial.** Untis text files leave out most planning rules, groups and A/B weeks. After an import Bellwerk lists what it left out or changed.
+- **Some FET rules are skipped,** for example those about buildings. The import lists them.
+- **One planner at a time.** There is no shared server and no app for students or parents. Publish the printable page or the calendars instead.
+
+## Help build it
+
+Every school has a rule nobody else thought of. In Bellwerk a rule is one small object and one test line, and a language is one text file per package. [CONTRIBUTING.md](CONTRIBUTING.md) shows both step by step. Reports from people who plan timetables are just as useful as code.
+
+## License
+
+[MIT](LICENSE). Untis is a trademark of Untis GmbH. Bellwerk is an independent project with no connection to Untis GmbH or to FET.

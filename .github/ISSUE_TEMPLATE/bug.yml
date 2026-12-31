@@ -1,0 +1,12 @@
+name: Something is wrong
+description: A wrong plan, a file that imports badly, or an error
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What did you do, what happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: File
+      description: A small Bellwerk file that shows it helps most. Remove real names first.

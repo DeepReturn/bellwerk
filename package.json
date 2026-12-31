@@ -1,0 +1,16 @@
+{
+  "name": "bellwerk-monorepo",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "build": "npm run build -w bellwerk && npm run build -w @bellwerk/web",
+    "dev": "npm run build -w bellwerk && npm run dev -w @bellwerk/web",
+    "test": "npm run build -w bellwerk && vitest run --root packages/bellwerk",
+    "typecheck": "tsc -p packages/bellwerk --noEmit && tsc -p apps/web --noEmit",
+    "e2e": "npm run e2e -w @bellwerk/web"
+  },
+  "engines": { "node": ">=22.12" },
+  "devDependencies": { "typescript": "^7.1.2", "vitest": "^5.1.2", "@types/node": "^22.0.0" }
+}

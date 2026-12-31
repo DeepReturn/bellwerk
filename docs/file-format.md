@@ -1,0 +1,32 @@
+# File format
+
+A school is one JSON file in UTF-8. The types with all optional fields are in [`model.ts`](../packages/bellwerk/src/model.ts). `bellwerk check` reports what is wrong with a file.
+
+```json
+{
+  "format": "bellwerk",
+  "version": 1,
+  "name": "Lindenhof School",
+  "days": [{ "name": "Monday", "weekday": 1 }, { "name": "Tuesday", "weekday": 2 }],
+  "periods": [
+    { "name": "1", "start": "07:45", "end": "08:30" },
+    { "name": "2", "start": "08:35", "end": "09:20", "breakAfter": true }
+  ],
+  "subjects": [{ "id": "ma", "name": "Mathematics" }],
+  "teachers": [{ "id": "frei", "name": "Anna Frei", "subjectIds": ["ma"], "blocked": [[1, 0]] }],
+  "classes": [{ "id": "7a", "name": "7a" }],
+  "rooms": [{ "id": "101", "name": "Room 101" }],
+  "lessons": [
+    { "id": "l1", "subjectId": "ma", "teacherIds": ["frei"], "audience": [{ "classId": "7a" }], "blocks": [1, 1], "roomIds": ["101"] }
+  ],
+  "rules": [{ "id": "r1", "type": "class.noGaps", "required": true, "params": { "max": 0 } }],
+  "plan": [{ "lessonId": "l1", "block": 0, "day": 0, "period": 0, "roomId": "101" }]
+}
+```
+
+- **Times** are `[day, period]`, both counted from 0. `blocked` lists times that are never possible.
+- **Lessons** have `blocks`, the length of each weekly block: `[2, 1, 1]` is one double and two single periods. Any one of the `roomIds` will do, and the first is preferred. `week` is `"A"` or `"B"` for lessons every other week.
+- **Groups** belong to a class. Groups with the same `division` share no students and can have lessons at the same time. Groups of different divisions cannot. `cohorts` covers schools where that is too simple.
+- **Rules** have a `type` from `bellwerk rules`. `on` limits a rule to teachers, classes, subjects or lessons. A rule is a wish with a `weight` from 1 to 10 unless `required` is true.
+- **`plan`** holds the result. The planner never moves an entry with `"locked": true`.
+- **`absences` and `covers`** hold sick calls and what happens to the lessons on that date.
