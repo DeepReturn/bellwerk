@@ -4,9 +4,10 @@ import { getRule, resolveParams } from '../rules/index.js';
 import { de } from './de.js';
 import { en, type Messages } from './en.js';
 import { fr } from './fr.js';
+import { it } from './it.js';
 
 export type { Messages };
-export const locales: Record<string, Messages> = { en, de, fr };
+export const locales: Record<string, Messages> = { en, de, fr, it };
 export const messagesFor = (language: string): Messages => locales[language.slice(0, 2).toLowerCase()] ?? en;
 
 export const fillIn = (text: string, values: Record<string, unknown>): string =>

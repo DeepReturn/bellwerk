@@ -129,14 +129,19 @@ await Promise.all([
     assert.equal(await row.locator('.chip').innerText(), `${periods > 20 ? '+' : ''}${periods - 20}`);
     if (shots) await page.screenshot({ path: `${shots}/staff.png` });
   }),
-  test('speaks French on every page', async (page) => {
-    await page.getByLabel('Language').selectOption('fr');
-    await page.getByRole('button', { name: 'Ouvrir l’école d’exemple' }).click();
-    for (const name of ['École', 'Règles', 'Surveillance', 'Remplacements', 'Personnel', 'Fichiers']) {
-      await nav(page, name);
-      assert.doesNotMatch(await page.locator('main').innerText(), /undefined|\{\w+\}/);
-    }
-  }),
+  ...[
+    ['fr', 'Ouvrir l’école d’exemple', ['École', 'Règles', 'Surveillance', 'Remplacements', 'Personnel', 'Fichiers']],
+    ['it', 'Apri la scuola di esempio', ['Scuola', 'Regole', 'Sorveglianza', 'Sostituzioni', 'Personale', 'File']],
+  ].map(([language, open, pages]) =>
+    test(`speaks "${language}" on every page`, async (page) => {
+      await page.getByLabel('Language').selectOption(language);
+      await page.getByRole('button', { name: open }).click();
+      for (const name of pages) {
+        await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
+        assert.doesNotMatch(await page.locator('main').innerText(), /undefined|\{\w+\}/);
+      }
+    }),
+  ),
   test('builds a small school by hand', async (page) => {
     await page.getByRole('button', { name: 'Start empty' }).click();
     const list = page.locator('.side .list');

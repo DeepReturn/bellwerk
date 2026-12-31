@@ -3,8 +3,9 @@ import { createContext, useContext } from 'react';
 import { de } from './texts/de';
 import { en, type Text } from './texts/en';
 import { fr } from './texts/fr';
+import { it } from './texts/it';
 
-export const languages: Record<string, { label: string; text: Text }> = { en: { label: 'English', text: en }, de: { label: 'Deutsch', text: de }, fr: { label: 'Français', text: fr } };
+export const languages: Record<string, { label: string; text: Text }> = { en: { label: 'English', text: en }, de: { label: 'Deutsch', text: de }, fr: { label: 'Français', text: fr }, it: { label: 'Italiano', text: it } };
 export interface I18n {
   language: string;
   t: Text;

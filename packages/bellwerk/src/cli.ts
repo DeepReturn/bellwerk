@@ -32,7 +32,7 @@ Options
       --moves <n>       stop after n moves, for repeatable plans
       --keep            solve: start from the plan in the file
       --teacher, --class <name>   for .ics files and absent
-      --lang <en|de|fr>    language of texts
+      --lang <en|de|fr|it>    language of texts
       --json            print results as JSON
 `;
 

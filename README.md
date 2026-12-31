@@ -14,7 +14,7 @@ Bellwerk is an open source alternative to timetabling programs such as Untis. En
 - **Keeps an eye on workloads.** Periods against the contract, free periods, duties and substitutions for every teacher, also as a table for Excel.
 - **Reads what you have.** FET files, Untis text exports (GPU001 to GPU006 and GPU016) and plain spreadsheets.
 - **Gives it back.** Printable pages, CSV, calendars (.ics), Untis GPU001 and an open JSON format.
-- **English, German and French.** Another language is one file per package.
+- **English, German, French and Italian.** Another language is one file per package.
 
 > **This is an early version.** No school has planned a real year with it yet. Check a plan before you use it, and please report what doesn't fit your school.
 
