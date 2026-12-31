@@ -17,6 +17,7 @@ h1, h2, h3, p, ul { margin: 0; }
 h2 { font-size: 20px; }
 h3 { font-size: 14px; margin: 14px 0 6px; }
 ul { padding: 0; list-style: none; }
+ul.notice { padding: 10px 14px 10px 32px; list-style: disc; }
 button, input, select { font: inherit; color: inherit; }
 button { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 12px; cursor: pointer; }
 button:hover:not(:disabled) { background: var(--hover); }
@@ -146,6 +147,19 @@ label.check { display: flex; align-items: center; gap: 7px; font-size: 15px; col
 .candidate span { grid-column: 1 / -1; font-size: 13px; color: var(--soft); }
 .candidate small { grid-area: 1 / 2; color: var(--soft); }
 .candidate[aria-pressed=true] { border-color: var(--good); background: var(--good-bg); }
+.duty-rows { margin-top: 12px; }
+.duty-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 4px 0 6px; }
+.duty-days > div { display: grid; gap: 4px; align-content: start; }
+.duty-days small { color: var(--soft); }
+.missing { border-color: var(--bad) !important; color: var(--bad); }
+.notice.bad li + li { margin-top: 4px; }
+.figures { border-collapse: collapse; background: var(--panel); width: 100%; font-variant-numeric: tabular-nums; margin-top: 12px; }
+.figures th, .figures td { border-bottom: 1px solid var(--line); padding: 5px 8px; text-align: right; font-size: 14px; }
+.figures thead th { vertical-align: bottom; color: var(--soft); font-weight: 500; }
+.figures thead button { padding: 0; text-align: inherit; font-size: 14px; }
+.figures [aria-sort] button { color: var(--ink); font-weight: 600; }
+.figures th:first-child { text-align: left; }
+.figures input { width: 72px; text-align: right; }
 .files section { margin-bottom: 34px; display: grid; gap: 12px; }
 .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 24px; background: var(--panel); }
 

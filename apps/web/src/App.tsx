@@ -1,6 +1,8 @@
 import { checkPlan, demoSchool, diagnose, emptySchool, defaultRules, stringifySchool, type School } from 'bellwerk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CoverPage } from './CoverPage';
+import { DutyPage } from './DutyPage';
+import { StaffPage } from './StaffPage';
 import { DataPage } from './DataPage';
 import { FilesPage, useImporter } from './FilesPage';
 import { I18nContext, languages, makeI18n } from './i18n';
@@ -9,7 +11,7 @@ import { RulesPage } from './RulesPage';
 import { download, fileName, redo, undo, update, useStore } from './store';
 import { TimetablePage } from './TimetablePage';
 
-const PAGES = ['timetable', 'data', 'rules', 'substitutions', 'files'] as const;
+const PAGES = ['timetable', 'data', 'rules', 'duties', 'substitutions', 'staff', 'files'] as const;
 type Page = (typeof PAGES)[number];
 
 const newSchool = (): School => ({ ...emptySchool(), rules: defaultRules() });
@@ -121,6 +123,8 @@ export function App() {
         {page === 'data' && <DataPage school={school} />}
         {page === 'rules' && <RulesPage school={school} check={check} />}
         {page === 'substitutions' && <CoverPage school={school} />}
+        {page === 'duties' && <DutyPage school={school} />}
+        {page === 'staff' && <StaffPage school={school} />}
         {page === 'files' && <FilesPage school={school} importer={importer} onNew={() => { update(newSchool()); setPage('data'); }} />}
       </main>
     </I18nContext>

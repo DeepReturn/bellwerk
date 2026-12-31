@@ -94,6 +94,49 @@ await Promise.all([
     await popup.waitForLoadState();
     assert.match(await popup.locator('body').innerText(), /Beat Keller/);
   }),
+  test('shares out break duties, replaces an absent teacher and sets targets', async (page) => {
+    await planDemo(page);
+    await nav(page, 'Break duty');
+    await page.getByRole('button', { name: 'Share out open duties' }).click();
+    await page.getByText('All duties taken').waitFor();
+    if (shots) await page.screenshot({ path: `${shots}/duties.png` });
+    // Clear one place by hand and fill it again.
+    const seat = page.getByLabel('Entrance hall Monday');
+    const who = await seat.locator('option:checked').innerText();
+    await seat.selectOption('');
+    await page.getByText('1 still open').waitFor();
+    await page.getByRole('button', { name: 'Share out open duties' }).click();
+    await page.getByText('All duties taken').waitFor();
+    const now = await seat.locator('option:checked').innerText();
+    assert.ok(who && now);
+    await page.getByRole('button', { name: 'Add place' }).click();
+    await page.getByLabel('Name', { exact: true }).last().fill('Library');
+    await page.getByText(/still open/).waitFor();
+
+    await nav(page, 'Substitutions');
+    await page.getByLabel('Date', { exact: true }).fill('2027-01-04');
+    await page.getByLabel('Name').selectOption({ label: now });
+    await page.getByRole('button', { name: 'Add absence' }).click();
+    const instead = page.getByLabel(`Entrance hall instead of ${now}`);
+    assert.equal(await instead.inputValue(), '');
+    await page.getByRole('button', { name: 'Fill in proposals' }).click();
+    assert.notEqual(await instead.inputValue(), '');
+
+    await nav(page, 'Staff');
+    await page.getByLabel('Target Anna Frei').fill('20');
+    const row = page.getByRole('row', { name: /Anna Frei/ });
+    const periods = Number(await row.locator('td').first().innerText());
+    assert.equal(await row.locator('.chip').innerText(), `${periods > 20 ? '+' : ''}${periods - 20}`);
+    if (shots) await page.screenshot({ path: `${shots}/staff.png` });
+  }),
+  test('speaks French on every page', async (page) => {
+    await page.getByLabel('Language').selectOption('fr');
+    await page.getByRole('button', { name: 'Ouvrir l’école d’exemple' }).click();
+    for (const name of ['École', 'Règles', 'Surveillance', 'Remplacements', 'Personnel', 'Fichiers']) {
+      await nav(page, name);
+      assert.doesNotMatch(await page.locator('main').innerText(), /undefined|\{\w+\}/);
+    }
+  }),
   test('builds a small school by hand', async (page) => {
     await page.getByRole('button', { name: 'Start empty' }).click();
     const list = page.locator('.side .list');

@@ -51,6 +51,8 @@ export const en = {
     timetable: 'Timetable', classes: 'Classes', teachers: 'Teachers', rooms: 'Rooms', class: 'Class', teacher: 'Teacher', room: 'Room',
     subject: 'Subject', period: 'Period', day: 'Day', substitutions: 'Substitutions', insteadOf: 'instead of', note: 'Note',
     nothingToday: 'Everything runs as planned.', open: 'still open', kind: 'Type', week: 'Week', made: 'Made with Bellwerk',
+    duties: 'Break duty', afterPeriod: 'after period {period}', beforeSchool: 'before school', periodsAWeek: 'Periods a week', target: 'Target', difference: 'Difference',
+    gaps: 'Free periods', days: 'Days', covered: 'Taught for others', missed: 'Taught by others',
   },
 };
 export type Messages = typeof en;

@@ -6,12 +6,15 @@ import { State } from './state.js';
 /**
  * The planner.
  *
- * It works in two phases that share the same moves:
+ * It works in three phases that share the same moves:
  *
  * 1. Fill. Take an unplaced block, put it where it hurts least, and throw out
  *    whatever was in the way. Blocks that keep getting thrown out become more
  *    expensive to displace, so the search leaves dead ends on its own.
- * 2. Improve. Simulated annealing. Move a block that takes part in a broken
+ * 2. Repair. Move blocks that take part in a broken required rule. Rules that
+ *    stay broken gain weight, so the search is pushed out of plans where every
+ *    single move makes things worse. Ends early when nothing required is broken.
+ * 3. Improve. Simulated annealing. Move a block that takes part in a broken
  *    rule, find new places for the blocks it pushed out, and keep the result
  *    when it is better or, early on, not much worse.
  */
@@ -74,6 +77,12 @@ const UNPLACED_COST = 1000;
 /** Start temperatures of the cooling rounds and where each one ends. Found by trying on real school files. */
 const HEAT = [30, 10, 5];
 const COLD = 0.4;
+/**
+ * Repair phase. A required rule that stays broken pulls harder and harder, up to
+ * TOP, and lets go slowly once it is kept. The same goes for lessons without a place.
+ */
+const REPAIR = { heat: 4, share: 0.5, every: 400, low: 15, top: 600, grow: 1.15, shrink: 0.98 };
+const WANT = { low: 40, top: 1000, grow: 1.15, shrink: 0.99 };
 
 export class Solver {
   private readonly c: Compiled;
@@ -81,6 +90,10 @@ export class Solver {
   private readonly evals: EvaluatorSet;
   private readonly cost: Float64Array;
   private total = 0;
+  /** Broken points per evaluator, and what a point counts right now. `total` uses these weights, `real` the ones the user set. */
+  private readonly raw: Float64Array;
+  private readonly pull: Float64Array;
+  private real = 0;
   private readonly rand: () => number;
 
   private readonly movable: number[];
@@ -121,6 +134,8 @@ export class Solver {
     this.state = new State(this.c);
     this.evals = buildEvaluators(this.c, this.state);
     this.cost = new Float64Array(this.evals.list.length);
+    this.raw = new Float64Array(this.evals.list.length);
+    this.pull = Float64Array.from(this.evals.list, (e) => e.factor);
     this.mark = new Int32Array(this.c.activities.length);
     this.weight = new Float64Array(this.c.activities.length).fill(1);
     this.unplacedAt = new Int32Array(this.c.activities.length).fill(-1);
@@ -137,10 +152,7 @@ export class Solver {
     this.movable = this.c.activities.filter((a) => a.lockedStart < 0 && a.starts.length > 0).map((a) => a.index);
     for (const a of this.c.activities) if (this.state.start[a.index]! < 0) this.park(a.index);
     this.dayRules = this.evals.list.flatMap((e, i) => (e.rule.type === 'teacher.maxDays' ? [i] : []));
-    this.evals.list.forEach((e, i) => {
-      this.cost[i] = e.run() * e.factor;
-      this.total += this.cost[i]!;
-    });
+    this.recount();
     this.best = { start: this.state.start.slice(), room: this.state.room.slice(), score: this.score() };
   }
 
@@ -246,16 +258,22 @@ export class Solver {
   private delta(a: Activity, s: number, rooms: number[]): number {
     this.state.place(a.index, s, rooms);
     let d = 0;
-    for (const e of this.evals.ofActivity[a.index]!) d += this.evals.list[e]!.run() * this.evals.list[e]!.factor - this.cost[e]!;
+    for (const e of this.evals.ofActivity[a.index]!) d += this.evals.list[e]!.run() * this.pull[e]! - this.cost[e]!;
     this.state.remove(a.index);
     return d;
   }
 
+  private setRaw(e: number, now: number): void {
+    this.real += (now - this.raw[e]!) * this.evals.list[e]!.factor;
+    this.raw[e] = now;
+    const cost = now * this.pull[e]!;
+    this.total += cost - this.cost[e]!;
+    this.cost[e] = cost;
+  }
+
   private rescore(activity: number): void {
     for (const e of this.evals.ofActivity[activity]!) {
-      const now = this.evals.list[e]!.run() * this.evals.list[e]!.factor;
-      this.total += now - this.cost[e]!;
-      this.cost[e] = now;
+      this.setRaw(e, this.evals.list[e]!.run());
     }
   }
 
@@ -263,8 +281,8 @@ export class Solver {
     let required = 0;
     let wishes = 0;
     this.evals.list.forEach((e, i) => {
-      if (e.instance.required) required += this.cost[i]! / REQUIRED_FACTOR;
-      else wishes += this.cost[i]!;
+      if (e.instance.required) required += (this.raw[i]! * e.factor) / REQUIRED_FACTOR;
+      else wishes += this.raw[i]! * e.factor;
     });
     let unplaced = 0;
     for (const a of this.unplaced) unplaced += this.c.activities[a]!.parts.length;
@@ -274,7 +292,7 @@ export class Solver {
 
   private bestCost = Infinity;
   private remember(): void {
-    const cost = this.total + this.unplaced.length * UNPLACED_COST * 1000;
+    const cost = this.real + this.unplaced.length * UNPLACED_COST * 1000;
     if (cost >= this.bestCost - 1e-9) return;
     this.bestCost = cost;
     this.best = { start: this.state.start.slice(), room: this.state.room.slice(), score: this.score() };
@@ -289,10 +307,17 @@ export class Solver {
       if (s < 0) this.park(a.index);
       else this.state.place(a.index, s, this.best.room.subarray(a.firstPart, a.firstPart + a.parts.length));
     }
+    this.recount();
+  }
+
+  private recount(): void {
     this.total = 0;
+    this.real = 0;
     this.evals.list.forEach((e, i) => {
-      this.cost[i] = e.run() * e.factor;
+      this.raw[i] = e.run();
+      this.cost[i] = this.raw[i]! * this.pull[i]!;
       this.total += this.cost[i]!;
+      this.real += this.raw[i]! * e.factor;
     });
   }
 
@@ -375,24 +400,20 @@ export class Solver {
 
   private rescoreTrailed(activity: number): void {
     for (const e of this.evals.ofActivity[activity]!) {
-      const now = this.evals.list[e]!.run() * this.evals.list[e]!.factor;
-      if (now === this.cost[e]) continue;
+      const now = this.evals.list[e]!.run();
+      if (now === this.raw[e]) continue;
       if (this.touched[e] !== this.touchMark) {
         this.touched[e] = this.touchMark;
-        this.costTrail.push([e, this.cost[e]!]);
+        this.costTrail.push([e, this.raw[e]!]);
       }
-      this.total += now - this.cost[e]!;
-      this.cost[e] = now;
+      this.setRaw(e, now);
     }
   }
 
   private undo(): void {
     for (const t of this.trail) this.state.remove(t.activity);
     for (const t of this.trail) if (t.start >= 0) this.state.place(t.activity, t.start, t.rooms);
-    for (const [e, was] of this.costTrail) {
-      this.total += was - this.cost[e]!;
-      this.cost[e] = was;
-    }
+    for (const [e, was] of this.costTrail) this.setRaw(e, was);
   }
 
   /** Finds the best clash-free place. Looks at `slotHint` first. */
@@ -505,10 +526,12 @@ export class Solver {
     // Look at a few targets and take the most promising one.
     let target = -1;
     let fewest = Infinity;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       const s = i === 0 && this.aim >= 0 ? this.aim : a.starts[Math.floor(this.rand() * a.starts.length)]!;
       if (s === old || !this.probe(a, s) || this.clash.length > 6) continue;
-      const v = this.clash.length + this.rand() * 2;
+      let v = this.clash.length + this.rand() * 2;
+      // Blocks that are hard to place should stay where they are.
+      if (this.repairing) for (const o of this.clash) v += 0.01 * (this.want[o]! - WANT.low);
       if (v < fewest) {
         fewest = v;
         target = s;
@@ -532,12 +555,15 @@ export class Solver {
     const homeless: number[] = [];
     for (const o of clash) if (!this.reinsert(o, old, target)) homeless.push(o);
     // A block may take the place of an unplaced one, but never leave more unplaced than before.
-    if (homeless.length > (old < 0 ? 1 : 0)) {
+    if (!this.repairing && homeless.length > (old < 0 ? 1 : 0)) {
       this.undo();
       return;
     }
     let change = this.total - before;
-    if (old < 0 && !homeless.length) change -= UNPLACED_COST;
+    if (this.repairing) {
+      if (old < 0) change -= this.want[a.index]!;
+      for (const o of homeless) change += this.want[o]!;
+    } else if (old < 0 && !homeless.length) change -= UNPLACED_COST;
     if (change > 0 && this.rand() >= Math.exp(-change / temperature)) {
       this.undo();
       return;
@@ -606,6 +632,50 @@ export class Solver {
     if (change > 0 && this.rand() >= Math.exp(-change / temperature)) this.undo();
   }
 
+  private repairing = false;
+  /** How much each block wants a place while repairing. */
+  private want = new Float64Array(0);
+
+  private startRepair(): void {
+    if (!this.solvable && !this.evals.list.some((e) => e.instance.required)) return;
+    this.repairing = true;
+    this.want = new Float64Array(this.c.activities.length).fill(WANT.low);
+    this.evals.list.forEach((e, i) => { if (e.instance.required) this.pull[i] = (e.factor * REPAIR.low) / REQUIRED_FACTOR; });
+    this.recount();
+  }
+  private repairStep(): void {
+    if (this.dayRules.length && this.rand() < 0.3) this.clearDayStep(REPAIR.heat);
+    else this.improveStep(REPAIR.heat);
+    this.remember();
+    const { score } = this.best;
+    const t = (this.stepBudget() - this.improveFrom) / Math.max(1e-9, 1 - this.improveFrom);
+    if (!this.relaxed && t > REPAIR.share * 0.6 && this.best.score.unplaced) this.relax();
+    if ((score.required < 1e-6 && !score.unplaced) || t > REPAIR.share) {
+      this.repairing = false;
+      this.evals.list.forEach((e, i) => (this.pull[i] = e.factor));
+      this.restoreBest();
+      this.improveFrom = this.stepBudget();
+      return;
+    }
+    if (this.moves % REPAIR.every) return;
+    this.want.forEach((_, i) => {
+      this.want[i] = this.unplacedAt[i]! >= 0 ? Math.min(WANT.top, this.want[i]! * WANT.grow) : Math.max(WANT.low, this.want[i]! * WANT.shrink);
+    });
+    this.evals.list.forEach((e, i) => {
+      if (!e.instance.required) return;
+      const unit = e.factor / REQUIRED_FACTOR;
+      const next = this.raw[i]! > 0 ? Math.min(REPAIR.top, this.pull[i]! * REPAIR.grow) : Math.max(REPAIR.low * unit, this.pull[i]! * REPAIR.shrink);
+      this.pull[i] = next;
+      const cost = this.raw[i]! * next;
+      this.total += cost - this.cost[i]!;
+      this.cost[i] = cost;
+    });
+  }
+  private relax(): void {
+    this.relaxed = true;
+    for (const a of this.c.activities) a.starts = a.physicalStarts;
+  }
+
   private stepBudget(): number {
     return this.maxMoves < Infinity ? this.moves / this.maxMoves : this.elapsed / this.timeMs;
   }
@@ -644,12 +714,17 @@ export class Solver {
           if (this.unplaced.length) this.restoreBest();
           this.phase = 'improve';
           this.improveFrom = this.stepBudget();
+          this.startRepair();
           if (!this.movable.length) {
             this.finish();
             return true;
           }
         }
       } else {
+        if (this.repairing) {
+          this.repairStep();
+          continue;
+        }
         const t = (this.stepBudget() - this.improveFrom) / Math.max(1e-9, 1 - this.improveFrom);
         // Three rounds of cooling: the later ones start from a good plan and shake it less.
         const round = Math.min(2, Math.floor(t * 3));
@@ -657,14 +732,13 @@ export class Solver {
         const hot = HEAT[round]!;
         if (round === 2 && !this.relaxed && this.unplaced.length) {
           this.restoreBest();
-          this.relaxed = true;
-          for (const a of this.c.activities) a.starts = a.physicalStarts;
+          this.relax();
         }
         const temperature = hot * Math.pow(COLD / hot, Math.min(1, within));
         if (this.dayRules.length && this.rand() < 0.3) this.clearDayStep(temperature);
         else this.improveStep(temperature);
         this.remember();
-        if (this.total < 1e-6 && !this.solvable) {
+        if (this.real < 1e-6 && !this.solvable) {
           this.finish();
           return true;
         }

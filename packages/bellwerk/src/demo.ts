@@ -128,6 +128,13 @@ export function demoSchool(): School {
     { id: 'maths-morning', type: 'lesson.between', weight: 3, params: { from: 0, to: 5 }, on: { subjectIds: ['mathematics'] } },
     ...rules,
   ];
+  school.dutyPosts = [
+    { id: 'yard', name: 'School yard', after: 1, people: 2 },
+    { id: 'hall', name: 'Entrance hall', after: 1 },
+    { id: 'canteen', name: 'Canteen', after: 5, days: [0, 1, 3, 4] },
+  ];
+  const parts: Record<string, number> = { fre: 15, kel: 30, mos: 16, sut: 17, rot: 24, ste: 17, wys: 17, zau: 24, lan: 12 };
+  for (const t of school.teachers) if (parts[t.id]) t.target = parts[t.id]!;
   school.termStart = '2027-01-04';
   school.termEnd = '2027-07-02';
   school.weekAStart = '2027-01-04';

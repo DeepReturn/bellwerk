@@ -11,7 +11,7 @@ const plan = (school: School, maxMoves = 40_000, seed = 1): Solution => {
 describe('planner', () => {
   it('plans the example school without clashes and with every required rule kept', () => {
     const school = demoSchool();
-    const solution = plan(school, 400_000);
+    const solution = plan(school, 150_000);
     const check = checkPlan({ ...school, plan: solution.plan });
     expect(check.unplaced).toEqual([]);
     expect(check.clashes).toEqual([]);
@@ -133,5 +133,26 @@ describe('planner', () => {
 
   it('copes with an empty school', () => {
     expect(plan(tiny(), 100)).toMatchObject({ plan: [], unplaced: 0 });
+  });
+});
+
+describe('tight schools', () => {
+  /** Five classes with all 25 periods filled, where every teacher also needs a day off and few gaps. Single moves nearly always break something. */
+  function full(): School {
+    const s = tiny([], [
+      { id: 'spread', type: 'lesson.spread', required: true, params: { days: 1 } },
+      { id: 'days', type: 'teacher.maxDays', required: true, params: { max: 4 } },
+      { id: 'gaps', type: 'teacher.maxGaps', required: true, params: { max: 2 } },
+      { id: 'full', type: 'class.noGaps', required: true, params: { max: 0 } },
+    ], 5, 5);
+    s.classes = Array.from({ length: 5 }, (_, i) => ({ id: `c${i}`, name: `c${i}` }));
+    s.teachers = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, name: `t${i}` }));
+    s.lessons = s.classes.flatMap((c, i) => Array.from({ length: 7 }, (_, k) => ({ id: `${c.id}-${k}`, subjectId: 'ma', teacherIds: [`t${(i * 2 + k) % 9}`], audience: [{ classId: c.id }], blocks: [1, 1, 1, ...(k < 4 ? [1] : [])] })));
+    return s;
+  }
+  it.each([1, 2, 3])('fills a week with no room to spare, seed %i', (seed) => {
+    const s = full();
+    const solution = plan(s, 60_000, seed);
+    expect(solution).toMatchObject({ unplaced: 0, required: 0 });
   });
 });

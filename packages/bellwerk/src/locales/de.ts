@@ -52,5 +52,7 @@ export const de: Messages = {
     timetable: 'Stundenplan', classes: 'Klassen', teachers: 'Lehrpersonen', rooms: 'Zimmer', class: 'Klasse', teacher: 'Lehrperson', room: 'Zimmer',
     subject: 'Fach', period: 'Lektion', day: 'Tag', substitutions: 'Vertretungen', insteadOf: 'statt', note: 'Hinweis',
     nothingToday: 'Alles läuft nach Plan.', open: 'noch offen', kind: 'Art', week: 'Woche', made: 'Erstellt mit Bellwerk',
+    duties: 'Pausenaufsicht', afterPeriod: 'nach Lektion {period}', beforeSchool: 'vor Schulbeginn', periodsAWeek: 'Lektionen pro Woche', target: 'Pensum', difference: 'Differenz',
+    gaps: 'Zwischenstunden', days: 'Tage', covered: 'Vertreten für andere', missed: 'Von anderen vertreten',
   },
 };

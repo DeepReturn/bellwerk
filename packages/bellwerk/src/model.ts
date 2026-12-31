@@ -36,6 +36,10 @@ export interface Teacher {
   email?: string;
   /** Subjects this teacher can teach. Used to rank substitutes. */
   subjectIds?: string[];
+  /** Periods a week the teacher is employed for. */
+  target?: number;
+  /** Break duties a week, at most. 0 for none. */
+  maxDuties?: number;
   /** Times when the teacher is never available. */
   blocked?: Slot[];
 }
@@ -160,6 +164,32 @@ export interface Cover {
   note?: string;
 }
 
+/** A place that needs someone on duty during a break. */
+export interface DutyPost {
+  id: string;
+  name: string;
+  /** The break follows this period, counted from 0. -1 is the time before the first period. */
+  after: number;
+  /** Day indexes. Leave out for every day. */
+  days?: number[];
+  /** How many people are needed. Default 1. */
+  people?: number;
+}
+
+export interface Duty {
+  postId: string;
+  day: number;
+  teacherId: string;
+}
+
+/** Someone takes over a duty on one date. */
+export interface DutyCover {
+  date: string;
+  postId: string;
+  absentTeacherId: string;
+  teacherId: string;
+}
+
 export interface School {
   format: 'bellwerk';
   version: 1;
@@ -175,6 +205,9 @@ export interface School {
   plan: Placement[];
   absences?: Absence[];
   covers?: Cover[];
+  dutyPosts?: DutyPost[];
+  duties?: Duty[];
+  dutyCovers?: DutyCover[];
   /** Any date inside an A week. */
   weekAStart?: string;
   /** First and last day of the term, used by the calendar export. */

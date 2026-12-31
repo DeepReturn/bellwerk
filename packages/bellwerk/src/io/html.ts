@@ -1,7 +1,9 @@
 import { dayIndexOf, weekOf } from '../dates.js';
 import { en, type Messages } from '../locales/en.js';
 import { audienceLabel, type School } from '../model.js';
+import { openDuties } from '../duties.js';
 import { openLessons } from '../substitute.js';
+import { breakName } from './duties.js';
 
 export type ViewKind = 'class' | 'teacher' | 'room';
 
@@ -65,7 +67,7 @@ th:first-child{width:80px}th small{display:block;font-weight:400;color:#55606e}.
 .cell b{display:block}.cell span{color:#55606e;font-size:12px}footer{color:#6b7685;font-size:12px}
 @media print{body{margin:0}nav{display:none}}`;
 
-const page = (title: string, body: string, language: string): string =>
+export const page = (title: string, body: string, language: string): string =>
   `<!doctype html>\n<html lang="${escapeHtml(language)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body>\n${body}\n</body></html>\n`;
 
 const safeColor = (c: string | undefined): string => (c && /^#[0-9a-f]{3,8}$/i.test(c) ? ` style="--c:${c}"` : '');
@@ -88,6 +90,16 @@ function grid(school: School, kind: ViewKind, id: string, m: Messages): string {
   return `<table><thead><tr><th></th>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 
+function dutyLine(school: School, teacherId: string, m: Messages): string {
+  const mine = (school.duties ?? []).filter((d) => d.teacherId === teacherId).sort((a, b) => a.day - b.day);
+  if (!mine.length) return '';
+  const texts = mine.map((d) => {
+    const post = school.dutyPosts?.find((p) => p.id === d.postId);
+    return `${school.days[d.day]?.name ?? ''} ${post ? `${breakName(school, post.after, m)}, ${post.name}` : ''}`;
+  });
+  return `<p><b>${escapeHtml(m.words.duties)}:</b> ${escapeHtml(texts.join(' · '))}</p>`;
+}
+
 export interface HtmlOptions {
   kinds?: ViewKind[];
   messages?: Messages;
@@ -105,7 +117,7 @@ export function exportHtml(school: School, options: HtmlOptions = {}): string {
     .map((k) => `<div><b>${titles[k]}</b> ${lists[k].map((x, i) => `<a href="#${k}-${i}">${escapeHtml(x.short ?? x.name)}</a>`).join(' ')}</div>`)
     .join('');
   const sections = kinds
-    .flatMap((k) => lists[k].map((x, i) => `<section id="${k}-${i}"><h2>${escapeHtml(x.name)}</h2>${grid(school, k, x.id, m)}</section>`))
+    .flatMap((k) => lists[k].map((x, i) => `<section id="${k}-${i}"><h2>${escapeHtml(x.name)}</h2>${grid(school, k, x.id, m)}${k === 'teacher' ? dutyLine(school, x.id, m) : ''}</section>`))
     .join('\n');
   const title = `${m.words.timetable} ${school.name}`;
   return page(title, `<h1>${escapeHtml(title)}</h1><nav>${nav}</nav>\n${sections}<footer>${m.words.made}</footer>`, options.language ?? 'en');
@@ -127,7 +139,7 @@ export interface CoverRow {
 export function coverRows(school: School, date: string, m: Messages = en): CoverRow[] {
   const teacher = (id: string | undefined): string => school.teachers.find((t) => t.id === id)?.name ?? '';
   const room = (id: string | undefined): string => school.rooms.find((r) => r.id === id)?.name ?? '';
-  return openLessons(school, date).map((o) => {
+  const lessons = openLessons(school, date).map((o): CoverRow => {
     const main = o.covers.find((c) => c.kind !== 'room') ?? o.covers[0];
     const subs = o.covers.filter((c) => c.kind === 'substitute');
     const newRoom = o.covers.find((c) => c.roomId)?.roomId;
@@ -145,6 +157,11 @@ export function coverRows(school: School, date: string, m: Messages = en): Cover
       open: !o.solved,
     };
   });
+  const duties = openDuties(school, date).map((o): CoverRow => ({
+    period: breakName(school, o.post.after, m), audience: '', subject: m.words.duties, kind: o.cover ? m.covers.substitute : m.words.open,
+    instead: teacher(o.cover?.teacherId), absent: teacher(o.absentTeacherId), room: o.post.name, note: '', open: !o.cover,
+  }));
+  return [...lessons, ...duties];
 }
 
 export function exportCoversHtml(school: School, date: string, options: HtmlOptions = {}): string {

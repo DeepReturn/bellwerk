@@ -1,0 +1,30 @@
+/** English texts of the app. `{name}` is replaced. Copy this file to add a language, the compiler lists what is missing. */
+export const en = {
+  timetable: 'Timetable', data: 'School', rules: 'Rules', substitutions: 'Substitutions', files: 'Files',
+  classes: 'Classes', teachers: 'Teachers', rooms: 'Rooms', subjects: 'Subjects', lessons: 'Lessons', times: 'Days and periods',
+  plan: 'Plan timetable', improve: 'Improve plan', stop: 'Stop and keep the best', planning: 'Planning', undo: 'Undo', redo: 'Redo', save: 'Save file',
+  allPlaced: 'All lessons placed', nUnplaced: '{n} not placed', nClashes: '{n} clashes', nRequired: '{n} required rules broken', nWishes: '{n} wishes open', planOk: 'No clashes, all required rules kept',
+  notPlaced: 'Not placed yet', pickLesson: 'Pick a lesson to see where it can go.', moveHint: 'Pick a time for it. Green works, yellow breaks a rule, red is taken.',
+  lock: 'Lock', unlock: 'Unlock', takeOut: 'Take out', room: 'Room', teacher: 'Teacher', class: 'Class', subject: 'Subject', week: 'Week', everyWeek: 'Every week', bothWeeks: 'Both weeks', close: 'Close', edit: 'Edit',
+  takenBy: 'Taken by {names}', blockedTime: 'Someone is blocked then', noRoom: 'No suitable room is free', breaksRule: 'Breaks a required rule', worse: 'Fewer wishes come true', better: 'Better than now', same: 'Works',
+  problems: 'Open points', noProblems: 'Nothing to fix here.', cantWork: 'This can’t work yet', cantWorkHint: 'No plan can solve these points. Change the data first.',
+  add: 'Add', remove: 'Remove', name: 'Name', short: 'Short', size: 'Students', capacity: 'Seats', homeRoom: 'Home room', color: 'Color', groups: 'Groups', availability: 'Available times',
+  availabilityHint: 'Click or drag over times that are never possible.', free: 'free', blocked: 'blocked', teaches: 'Can teach', division: 'Division', groupHint: 'Groups in the same division can have lessons at the same time.',
+  blocks: 'Periods per week', blocksHint: '4 means four single periods. 2+1+1 means one double and two singles.', whole: 'Whole class', none: 'None', anyRoom: 'Any one of these rooms', search: 'Search', students: 'Classes and groups',
+  start: 'Start', end: 'End', breakAfter: 'Long break after it', addDay: 'Add day', addPeriod: 'Add period', periodsTotal: '{n} periods a week',
+  removeAsk: 'Remove “{name}”? It is used in {n} lessons, which change too.', required: 'Required', wish: 'Wish', weight: 'Weight', addRule: 'Add rule', forWhom: 'Applies to', everyone: 'All', chosen: 'Chosen', ruleBroken: 'broken {n}×', kept: 'kept',
+  date: 'Date', absent: 'Absent', addAbsence: 'Add absence', from: 'From', to: 'To', reason: 'Reason', wholeDay: 'Whole day', firstPeriod: 'From period', lastPeriod: 'To period', absences: 'Absences', toCover: 'Lessons affected',
+  propose: 'Fill in proposals', cancelLesson: 'Cancel lesson', selfStudy: 'Self-study', candidates: 'Who can step in', noCandidates: 'Nobody is free. Cancel the lesson or let the class work alone.', print: 'Print list', solved: 'Settled', open: 'Open', noSchool: 'No school on this day.', nothing: 'Nobody is absent. Everything runs as planned.', change: 'Change', nCovers: '{n} in 4 weeks',
+  openFile: 'Open or import a file', openHint: 'Bellwerk files, FET files (.fet), Untis text files (GPU001.TXT, GPU002.TXT and more, all at once) and lesson tables (.csv).', chooseFile: 'Choose files', dropHere: 'or drop them here',
+  exportTitle: 'Save and share', exportJson: 'Bellwerk file', exportHtml: 'All timetables as a page to print', exportCsv: 'Table for Excel', exportGpu: 'Untis format GPU001', exportIcs: 'Calendar for one person or class', template: 'Empty lesson table', term: 'Term', weekA: 'A day in an A week', newSchool: 'New, empty school', demo: 'Open the example school', schoolName: 'Name of the school',
+  replaceAsk: 'Open this instead of “{name}”? You can undo it.', imported: '{classes} classes, {teachers} teachers and {lessons} lessons read.', changedNote: 'Read in a different form', skippedNote: 'Left out', privacy: 'Everything stays on this computer. Bellwerk has no server and sends nothing anywhere.',
+  storageFull: 'This browser can’t keep the school for next time. Save it as a file.', welcome: 'School timetables, planned on your own computer', welcomeText: 'Enter lessons, teachers and rooms. Bellwerk finds a plan without clashes, shows what stands in the way when there is none, and finds substitutes when someone is ill.', begin: 'Start empty', sourceCode: 'Free and open source',
+  icsNeeds: 'Calendars need term dates and a start and end time for every period.', noLessons: 'Add classes, teachers and lessons first, or open a file.', details: 'Details', done: 'Done', selectOne: 'Pick one on the left.',
+  duties: 'Break duty', staff: 'Staff', shareOut: 'Share out open duties', addPost: 'Add place', place: 'Place, such as school yard', when: 'Break', people: 'People', dayPick: 'Days', clear: 'Clear',
+  dutyHint: 'Only teachers who are at school around the break are proposed. The more someone teaches, the more duties they get. The number shows how many they have.', dutyNeedsPlan: 'Plan the timetable first. Duties go to teachers who are at school anyway.', noPosts: 'Add the places where someone has to be on duty.',
+  dutyOpen: '{n} still open', dutyFull: 'All duties taken', dutyTooMany: '{name} has {n} duties, more than allowed.', dutyTwice: '{name} has two duties at once: {when}.', dutyNotThere: '{name} is not at school then: {when}.',
+  staffHint: 'Enter how many periods a week each person is employed for. Lessons every other week count half.', maxDuties: 'Duties, at most',
+  // Settings of rules, by the name the rule uses.
+  param_max: 'At most', param_min: 'At least', param_from: 'From period', param_to: 'To period', param_length: 'Free periods', param_days: 'Days apart', param_period: 'Period', param_lateDays: 'Days it may be later', param_slots: 'Times',
+};
+export type Text = typeof en;

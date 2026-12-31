@@ -1,5 +1,6 @@
-import { addDays } from '../dates.js';
+import { addDays, dayIndexOf } from '../dates.js';
 import { audienceLabel, type School } from '../model.js';
+import { openDuties } from '../duties.js';
 import { lessonsOn } from '../substitute.js';
 
 export interface CalendarOptions {
@@ -76,6 +77,28 @@ export function exportIcs(school: School, options: CalendarOptions): string {
       );
     }
   }
+  if (options.teacherId) lines.push(...dutyEvents(school, options.teacherId, stamp, at));
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+/** Break duties with a clock time, handed over when someone is absent. */
+function dutyEvents(school: School, teacherId: string, stamp: string, at: (date: string, time: string) => string): string[] {
+  const out: string[] = [];
+  for (let date = school.termStart!; date <= school.termEnd!; date = addDays(date, 1)) {
+    const day = dayIndexOf(school, date);
+    if (day < 0) continue;
+    const absent = openDuties(school, date);
+    const mine = (school.duties ?? []).filter((d) => d.day === day && d.teacherId === teacherId && !absent.some((o) => o.post.id === d.postId && o.absentTeacherId === teacherId)).map((d) => d.postId);
+    const helping = absent.filter((o) => o.cover?.teacherId === teacherId).map((o) => o.post.id);
+    for (const id of new Set([...mine, ...helping])) {
+      const post = school.dutyPosts?.find((p) => p.id === id);
+      const from = post && school.periods[post.after]?.end;
+      const to = post && school.periods[post.after + 1]?.start;
+      // Before school and after the last period there is no fixed length to put in a calendar.
+      if (!post || !from || !to) continue;
+      out.push('BEGIN:VEVENT', `UID:${date}-duty-${id}-${teacherId}@bellwerk`, `DTSTAMP:${stamp}`, `DTSTART:${at(date, from)}`, `DTEND:${at(date, to)}`, `SUMMARY:${escape(post.name)}`, 'END:VEVENT');
+    }
+  }
+  return out;
 }

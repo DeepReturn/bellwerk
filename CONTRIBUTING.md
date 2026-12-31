@@ -17,9 +17,10 @@ npm run build && npm run e2e   # the app in a real browser, needs `npm i --no-sa
 | `packages/bellwerk/src/rules` | the rules |
 | `packages/bellwerk/src/solver.ts` | the planner |
 | `packages/bellwerk/src/substitute.ts` | who can step in |
+| `packages/bellwerk/src/duties.ts` | break duty |
 | `packages/bellwerk/src/io` | file formats |
 | `packages/bellwerk/src/locales` | texts of rules and messages |
-| `apps/web/src` | the app |
+| `apps/web/src` | the app, with its texts in `texts` |
 
 ## Add a rule
 
@@ -51,7 +52,7 @@ That is all. The planner, the checks, the command line and the app pick it up fr
 
 ## Add a language
 
-Copy `en.ts` in [`locales`](packages/bellwerk/src/locales) and add it to `index.ts` there. Then copy the English texts in [`i18n.ts`](apps/web/src/i18n.ts) of the app. The type checker and the tests name every text that is missing.
+Copy `en.ts` in [`locales`](packages/bellwerk/src/locales) and add it to `index.ts` there. Then copy `en.ts` in the app's [`texts`](apps/web/src/texts) and add it to [`i18n.ts`](apps/web/src/i18n.ts). The type checker and the tests name every text that is missing.
 
 ## Pull requests
 

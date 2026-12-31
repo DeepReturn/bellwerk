@@ -1,7 +1,7 @@
-import { audienceLabel, dayIndexOf, exportCoversHtml, freeRooms, fromUtc, openLessons, proposeCovers, rankSubstitutes, weekOf, type Absence, type Cover, type OpenLesson, type School } from 'bellwerk';
+import { audienceLabel, breakName, dayIndexOf, exportCoversHtml, freeRooms, fromUtc, openDuties, openLessons, proposeCovers, proposeDutyCovers, rankDutySubstitutes, rankSubstitutes, weekOf, type Absence, type Cover, type OpenLesson, type School } from 'bellwerk';
 import { useMemo, useState } from 'react';
 import { useI18n } from './i18n';
-import { newId, update } from './store';
+import { newId, printPage, update } from './store';
 
 const today = (): string => { const d = new Date(); return fromUtc(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); };
 const isDate = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -12,15 +12,14 @@ export function CoverPage({ school }: { school: School }) {
   const [openKey, setOpenKey] = useState<string>();
   const day = isDate(date) ? dayIndexOf(school, date) : -1;
   const open = useMemo(() => (day >= 0 ? openLessons(school, date) : []), [school, date, day]);
+  const duties = useMemo(() => (day >= 0 ? openDuties(school, date) : []), [school, date, day]);
   const absences = (school.absences ?? []).filter((a) => a.from <= date && date <= a.to);
   const lists = { teacher: school.teachers, class: school.classes, room: school.rooms };
   const nameOf = (kind: Absence['kind'], id: string | undefined): string => lists[kind].find((x) => x.id === id)?.name ?? '';
   const week = isDate(date) ? weekOf(school, date) : undefined;
 
   const print = (): void => {
-    const url = URL.createObjectURL(new Blob([exportCoversHtml(school, date, { messages: m, language })], { type: 'text/html' }));
-    window.open(url, '_blank', 'noopener');
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    printPage(exportCoversHtml(school, date, { messages: m, language }));
   };
   const periods = (o: OpenLesson): string => { const a = school.periods[o.placement.period]!.name; return o.length > 1 ? `${a}–${school.periods[o.placement.period + o.length - 1]!.name}` : a; };
 
@@ -31,8 +30,8 @@ export function CoverPage({ school }: { school: School }) {
         <input type="date" aria-label={t.date} value={date} onChange={(e) => setDate(e.target.value)} />
         <span className="muted">{day >= 0 ? school.days[day]!.name : ''}{week ? ` · ${t.week} ${week}` : ''}</span>
         <span className="grow" />
-        <button disabled={!open.length} onClick={print}>{t.print}</button>
-        <button className="primary" disabled={open.every((o) => o.solved)} onClick={() => update((s) => ({ ...s, covers: [...(s.covers ?? []), ...proposeCovers(s, date)] }))}>{t.propose}</button>
+        <button disabled={!open.length && !duties.length} onClick={print}>{t.print}</button>
+        <button className="primary" disabled={open.every((o) => o.solved) && duties.every((d) => d.cover)} onClick={() => update((s) => ({ ...s, covers: [...(s.covers ?? []), ...proposeCovers(s, date)], dutyCovers: [...(s.dutyCovers ?? []), ...proposeDutyCovers(s, date)] }))}>{t.propose}</button>
       </div>
       {day < 0 && <p className="empty">{t.noSchool}</p>}
       {day >= 0 && (
@@ -68,6 +67,22 @@ export function CoverPage({ school }: { school: School }) {
               );
             })}
           </ul>
+          {duties.length > 0 && <h3>{t.duties}</h3>}
+          <ul className="rows">
+            {duties.map((d) => (
+              <li key={`${d.post.id}#${d.absentTeacherId}`}><div className="line">
+                <b className="cell-subject">{breakName(school, d.post.after, m)}</b>
+                <span className="cell-who">{d.post.name}</span>
+                <span className="grow muted">{m.words.insteadOf} {nameOf('teacher', d.absentTeacherId)}</span>
+                <select aria-label={`${d.post.name} ${m.words.insteadOf} ${nameOf('teacher', d.absentTeacherId)}`} value={d.cover?.teacherId ?? ''} onChange={(e) => update((s) => ({ ...s, dutyCovers: [...(s.dutyCovers ?? []).filter((c) => c.date !== date || c.postId !== d.post.id || c.absentTeacherId !== d.absentTeacherId), ...(e.target.value ? [{ date, postId: d.post.id, absentTeacherId: d.absentTeacherId, teacherId: e.target.value }] : [])] }))}>
+                  <option value="">{t.none}</option>
+                  {d.cover && <option value={d.cover.teacherId}>{nameOf('teacher', d.cover.teacherId)}</option>}
+                  {rankDutySubstitutes(school, d).filter((c) => c.teacherId !== d.cover?.teacherId).map((c) => <option key={c.teacherId} value={c.teacherId}>{nameOf('teacher', c.teacherId)}</option>)}
+                </select>
+                <span className={`chip ${d.cover ? 'good' : 'bad'}`}>{d.cover ? t.solved : t.open}</span>
+              </div></li>
+            ))}
+          </ul>
         </>
       )}
     </div>
@@ -84,6 +99,8 @@ function withoutAbsence(s: School, a: Absence): School {
   const next: School = { ...s, absences: s.absences!.filter((x) => x.id !== a.id) };
   if (a.kind === 'teacher')
     next.covers = s.covers?.filter((c) => !(c.absentTeacherId === a.refId && c.date >= a.from && c.date <= a.to && !next.absences!.some((x) => x.kind === 'teacher' && x.refId === a.refId && x.from <= c.date && c.date <= x.to)));
+  if (a.kind === 'teacher')
+    next.dutyCovers = s.dutyCovers?.filter((c) => !(c.absentTeacherId === a.refId && c.date >= a.from && c.date <= a.to && !next.absences!.some((x) => x.kind === 'teacher' && x.refId === a.refId && x.from <= c.date && c.date <= x.to)));
   return next;
 }
 

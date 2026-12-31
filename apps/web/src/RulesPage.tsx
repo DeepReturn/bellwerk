@@ -64,17 +64,12 @@ export function RulesPage({ school, check }: { school: School; check: PlanCheck 
   );
 }
 
-const LABELS: Record<string, Record<string, string>> = {
-  en: { max: 'At most', min: 'At least', from: 'From period', to: 'To period', length: 'Free periods', days: 'Days apart', period: 'Period', lateDays: 'Days it may be later', slots: 'Times' },
-  de: { max: 'Höchstens', min: 'Mindestens', from: 'Ab Lektion', to: 'Bis Lektion', length: 'Freie Lektionen', days: 'Tage Abstand', period: 'Lektion', lateDays: 'Tage mit Ausnahme', slots: 'Zeiten' },
-};
-
 function RuleForm({ school, rule, patch }: { school: School; rule: RuleInstance; patch: (c: Partial<RuleInstance>, tag?: string) => void }) {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const def = getRule(rule.type)!;
   const values = resolveParams(def, rule.params, school);
   const set = (key: string, value: unknown): void => patch({ params: { ...rule.params, [key]: value } }, `${rule.id}${key}`);
-  const label = (key: string): string => LABELS[language]?.[key] ?? LABELS.en![key] ?? key;
+  const label = (key: string): string => (t as Record<string, string>)[`param_${key}`] ?? key;
   const targets: [keyof RuleTarget, string, { id: string; name: string }[]][] =
     def.scope === 'teacher' ? [['teacherIds', t.teachers, school.teachers]]
     : def.scope === 'class' ? [['classIds', t.classes, school.classes]]

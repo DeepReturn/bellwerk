@@ -44,6 +44,9 @@ export function tidy(school: School): School {
       return [rest];
     }),
     covers: school.covers?.filter((c) => lessons.has(c.lessonId) && (!c.teacherId || known.teacherIds.has(c.teacherId)) && (!c.roomId || rooms.has(c.roomId))),
+    ...(school.dutyPosts ? { dutyPosts: school.dutyPosts.filter((p) => p.after < school.periods.length).map((p) => (p.days ? { ...p, days: p.days.filter((d) => d < school.days.length) } : p)) } : {}),
+    ...(school.duties ? { duties: school.duties.filter((d) => known.teacherIds.has(d.teacherId) && d.day < school.days.length && school.dutyPosts?.some((p) => p.id === d.postId && p.after < school.periods.length)) } : {}),
+    ...(school.dutyCovers ? { dutyCovers: school.dutyCovers.filter((d) => known.teacherIds.has(d.teacherId) && known.teacherIds.has(d.absentTeacherId) && school.dutyPosts?.some((p) => p.id === d.postId && p.after < school.periods.length)) } : {}),
     absences: school.absences?.filter((a) => (a.kind === 'teacher' ? known.teacherIds : a.kind === 'class' ? known.classIds : rooms).has(a.refId)),
   };
 }
@@ -85,6 +88,8 @@ export function removeTime(school: School, axis: 0 | 1, index: number): School {
     classes: school.classes.map((c) => ({ ...blocked(c), ...(c.groups ? { groups: c.groups.map(blocked) } : {}) })),
     rooms: school.rooms.map(blocked),
     rules: school.rules.map((r) => (Array.isArray(r.params?.slots) ? { ...r, params: { ...r.params, slots: shiftSlots(r.params.slots as [number, number][])! } } : r)),
+    ...(school.dutyPosts ? { dutyPosts: axis === 1 ? school.dutyPosts.map((p) => (p.after >= index ? { ...p, after: p.after - 1 } : p)) : school.dutyPosts.map((p) => (p.days ? { ...p, days: p.days.filter((d) => d !== index).map((d) => (d > index ? d - 1 : d)) } : p)) } : {}),
+    ...(school.duties && axis === 0 ? { duties: school.duties.filter((d) => d.day !== index).map((d) => (d.day > index ? { ...d, day: d.day - 1 } : d)) } : {}),
     plan: school.plan.flatMap((p) => {
       if (axis === 0) return p.day === index ? [] : [{ ...p, day: p.day > index ? p.day - 1 : p.day }];
       const length = lengths.get(p.lessonId)?.[p.block] ?? 1;

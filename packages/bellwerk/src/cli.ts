@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { availableParallelism } from 'node:os';
+import { solveParallel } from './parallel.js';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -17,16 +19,20 @@ const HELP = `Bellwerk, school timetables from the command line
   bellwerk export <school.json> -o <file>     .html, .csv, .txt (GPU001) or .ics
   bellwerk absent <school.json> --date 2027-01-31 --teacher "Anna Frei"
                                               propose substitutions [-o list.html]
+  bellwerk duties <school.json> [-o out]      share out break duties (.json or .html)
+  bellwerk staff <school.json> [-o staff.csv] periods, duties and substitutions
+                                              of every teacher
   bellwerk rules                              list all rules
 
 Options
   -o, --out <file>      where to write
   -t, --time <seconds>  time for solve, default 20
       --seed <n>        another seed gives another plan
+      --threads <n>     searches at once, default one per processor core
       --moves <n>       stop after n moves, for repeatable plans
       --keep            solve: start from the plan in the file
       --teacher, --class <name>   for .ics files and absent
-      --lang <en|de>    language of texts
+      --lang <en|de|fr>    language of texts
       --json            print results as JSON
 `;
 
@@ -60,7 +66,7 @@ async function main(argv: string[]): Promise<number> {
     args: argv,
     allowPositionals: true,
     options: {
-      out: { type: 'string', short: 'o' }, time: { type: 'string', short: 't' }, seed: { type: 'string' }, moves: { type: 'string' },
+      out: { type: 'string', short: 'o' }, time: { type: 'string', short: 't' }, seed: { type: 'string' }, threads: { type: 'string' }, moves: { type: 'string' },
       keep: { type: 'boolean' }, teacher: { type: 'string' }, class: { type: 'string' }, date: { type: 'string' }, lang: { type: 'string' },
       json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
@@ -83,7 +89,7 @@ async function main(argv: string[]): Promise<number> {
     writeFileSync(o.out, content);
     status(`Wrote ${o.out}\n`);
   };
-  const number = (name: 'time' | 'seed' | 'moves'): number | undefined => {
+  const number = (name: 'time' | 'seed' | 'moves' | 'threads'): number | undefined => {
     if (o[name] === undefined) return undefined;
     const n = Number(o[name]);
     return Number.isFinite(n) && n >= 0 ? n : fail(`--${name} needs a number`);
@@ -120,14 +126,14 @@ async function main(argv: string[]): Promise<number> {
       const seconds = number('time');
       const seed = number('seed');
       let last = 0;
-      const solution = await bw.solve(school, {
+      const solution = await solveParallel(school, {
         ...(moves !== undefined ? { maxMoves: moves } : {}), ...(seconds !== undefined ? { timeMs: seconds * 1000 } : {}), ...(seed !== undefined ? { seed } : {}), keepPlan: !!o.keep,
         onProgress: (p) => {
           if (!process.stderr.isTTY || (p.phase !== 'done' && Date.now() - last < 200)) return;
           last = Date.now();
           status(`\r${Math.round(p.progress * 100)} %  unplaced ${p.unplaced}  required ${p.required}  wishes ${p.wishes}   `);
         },
-      });
+      }, Math.max(1, Math.round(number('threads') ?? Math.min(8, availableParallelism()))));
       if (process.stderr.isTTY) status('\n');
       write(bw.stringifySchool({ ...school, plan: solution.plan }));
       status(`Unplaced ${solution.unplaced}, required rules ${solution.required}, wishes ${solution.wishes} (0 is perfect)\n`);
@@ -185,6 +191,25 @@ async function main(argv: string[]): Promise<number> {
       }
       return 0;
     }
+    case 'duties': {
+      const school = read(file);
+      if (!school.dutyPosts?.length) return fail('This school has no "dutyPosts". docs/file-format.md shows how to add them.');
+      school.duties = bw.proposeDuties(school);
+      if (o.out) write(extname(o.out).toLowerCase() === '.html' ? bw.exportDutiesHtml(school, { messages: m, language }) : bw.stringifySchool(school));
+      else if (o.json) say(JSON.stringify(school.duties, null, 2));
+      else
+        for (const post of school.dutyPosts)
+          for (const day of bw.dutyDays(school, post)) {
+            const who = school.duties.filter((d) => d.postId === post.id && d.day === day).map((d) => school.teachers.find((t) => t.id === d.teacherId)!.name);
+            say(`${school.days[day]!.name.padEnd(10)} ${bw.breakName(school, post.after, m).padEnd(16)} ${post.name.padEnd(16)} ${who.join(', ')}`);
+          }
+      const open = bw.dutyProblems(school).filter((p) => p.code === 'open').length;
+      if (open) status(`${open} duties have nobody left who is at school then\n`);
+      return open ? 1 : 0;
+    }
+    case 'staff':
+      write(bw.workloadCsv(read(file), m));
+      return 0;
     case 'rules':
       for (const r of bw.listRules()) say(`${r.type.padEnd(24)} ${bw.ruleTitle(r.type, m)}  ${JSON.stringify(Object.fromEntries(Object.entries(r.params as Record<string, { default: unknown }>).map(([k, v]) => [k, v.default])))}`);
       return 0;
@@ -192,6 +217,9 @@ async function main(argv: string[]): Promise<number> {
       return fail(`There is no command "${command}". See: bellwerk --help`);
   }
 }
+
+// `bellwerk rules | head` closes the pipe early, which is fine.
+process.stdout.on('error', (e: NodeJS.ErrnoException) => process.exit(e.code === 'EPIPE' ? 0 : 1));
 
 main(process.argv.slice(2)).then(
   (code) => (process.exitCode = code),

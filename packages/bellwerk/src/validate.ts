@@ -23,7 +23,7 @@ export function schoolProblems(data: unknown): string[] {
     if (!Array.isArray(list)) out.push(`"${key}" is not a list`);
     else if (list.some((x) => !isObj(x))) out.push(`"${key}" contains something that is not an object`);
   }
-  for (const key of ['absences', 'covers']) {
+  for (const key of ['absences', 'covers', 'dutyPosts', 'duties', 'dutyCovers']) {
     const list = data[key];
     if (list !== undefined && (!Array.isArray(list) || list.some((x) => !isObj(x)))) out.push(`"${key}" is not a list of objects`);
   }
@@ -106,6 +106,17 @@ export function schoolProblems(data: unknown): string[] {
     if (!lessons.has(c.lessonId)) out.push(`a substitution uses the unknown lesson "${c.lessonId}"`);
     if (c.teacherId !== undefined && !teachers.has(c.teacherId)) out.push(`a substitution uses the unknown teacher "${c.teacherId}"`);
   }
+  const posts = new Set<string>();
+  for (const p of s.dutyPosts ?? []) {
+    if (typeof p.id !== 'string' || posts.has(p.id)) out.push(`the duty post "${String(p.id)}" has no id of its own`);
+    posts.add(p.id);
+    if (typeof p.name !== 'string') out.push(`the duty post "${p.id}" has no name`);
+    if (!Number.isInteger(p.after) || p.after < -1 || p.after >= nPeriods) out.push(`the duty post "${p.id}" is outside the day`);
+    if (p.days !== undefined && (!Array.isArray(p.days) || !p.days.every((d) => slotOk([d, 0])))) out.push(`the duty post "${p.id}" is on an unknown day`);
+    if (p.people !== undefined && (!Number.isInteger(p.people) || p.people < 1 || p.people > 50)) out.push(`the duty post "${p.id}" needs a wrong number of people`);
+  }
+  for (const d of s.duties ?? []) if (!posts.has(d.postId) || !teachers.has(d.teacherId) || !slotOk([d.day, 0])) out.push('a break duty has an unknown post, teacher or day');
+  for (const d of s.dutyCovers ?? []) if (!posts.has(d.postId) || !teachers.has(d.teacherId) || !teachers.has(d.absentTeacherId) || !ISO_DATE.test(d.date)) out.push('a replaced break duty has an unknown post, teacher or date');
   return out;
 }
 

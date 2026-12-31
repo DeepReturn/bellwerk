@@ -1,5 +1,7 @@
 import { audienceLabel, emptySchool, type Audience, type Lesson, type School } from '../model.js';
 import { defaultRules } from '../rules/index.js';
+import { en, type Messages } from '../locales/en.js';
+import { workloads } from '../workload.js';
 import { Ids, Notes, type ImportResult } from './report.js';
 
 /** Reads files saved by Excel and old Windows programs as well as UTF-8. */
@@ -157,4 +159,13 @@ export function planCsv(school: School): string {
       ]);
     });
   return toCsv([['day', 'period', 'class', 'subject', 'teacher', 'room', 'week'], ...rows]);
+}
+
+/** Teaching load, duties and substitutions of every teacher. */
+export function workloadCsv(school: School, m: Messages = en): string {
+  const w = m.words;
+  return toCsv([
+    [w.teacher, w.periodsAWeek, w.target, w.difference, w.days, w.gaps, w.duties, w.covered, w.missed],
+    ...workloads(school).map((x) => [school.teachers.find((t) => t.id === x.teacherId)!.name, x.periods, x.target ?? '', x.difference ?? '', x.days, x.gaps, x.duties, x.covered, x.missed]),
+  ]);
 }

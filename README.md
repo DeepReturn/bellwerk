@@ -10,11 +10,15 @@ Bellwerk is an open source alternative to timetabling programs such as Untis. En
 - **Says why it doesn't fit.** If a teacher has more periods than free times, or six classes need the only lab, Bellwerk names it instead of searching forever.
 - **Shows where a lesson can go.** Pick a lesson and every time in the week turns green, yellow or red, with the reason. Then drag it there.
 - **Handles sick calls.** Enter an absence and get ranked substitutes: who is free, knows the class, teaches the subject and has not stepped in too often. Then print the list.
+- **Shares out break duty.** Only people who are at school anyway get a duty, and those who teach more get more. If someone is absent, the duty shows up next to their lessons.
+- **Keeps an eye on workloads.** Periods against the contract, free periods, duties and substitutions for every teacher, also as a table for Excel.
 - **Reads what you have.** FET files, Untis text exports (GPU001 to GPU006 and GPU016) and plain spreadsheets.
 - **Gives it back.** Printable pages, CSV, calendars (.ics), Untis GPU001 and an open JSON format.
-- **English and German.** Another language is one file per package.
+- **English, German and French.** Another language is one file per package.
 
-> **Status: 0.1, a first version.** No school has planned a real year with it yet. Check a plan before you use it, and please report what doesn't fit your school.
+> **This is an early version.** No school has planned a real year with it yet. Check a plan before you use it, and please report what doesn't fit your school.
+
+![Substitutions with ranked proposals](docs/substitutions.png)
 
 ## Try it
 
@@ -33,15 +37,18 @@ Open the example school and press **Plan timetable**.
 
 ## Command line
 
+Run this in the cloned folder after `npm run build`.
+
 ```sh
 npx bellwerk demo -o school.json
 npx bellwerk solve school.json -o planned.json
 npx bellwerk check planned.json
 npx bellwerk export planned.json -o timetables.html
 npx bellwerk absent planned.json --date 2027-02-01 --teacher "Beat Keller"
+npx bellwerk duties planned.json
 ```
 
-Bring your own data with `npx bellwerk import <file or folder> -o school.json`. `npx bellwerk template` writes a spreadsheet to fill in.
+`solve` runs one search per processor core and keeps the best plan. Bring your own data with `npx bellwerk import <file or folder> -o school.json`. `npx bellwerk template` writes a spreadsheet to fill in.
 
 ## Library
 
