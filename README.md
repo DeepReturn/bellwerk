@@ -67,6 +67,10 @@ The package has no dependencies and runs in Node.js and in browsers. The file fo
 
 Every school has a rule nobody else thought of. In Bellwerk a rule is one small object and one test line, and a language is one text file per package. [CONTRIBUTING.md](CONTRIBUTING.md) shows both step by step. Reports from people who plan timetables are just as useful as code.
 
+## Maintainer
+
+[Luca Kern](https://github.com/LucaKern), [DeepReturn](https://github.com/DeepReturn)
+
 ## License
 
 [MIT](LICENSE). Untis is a trademark of Untis GmbH. Bellwerk is an independent project with no connection to Untis GmbH or to FET.
