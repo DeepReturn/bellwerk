@@ -11,7 +11,7 @@ const plan = (school: School, maxMoves = 40_000, seed = 1): Solution => {
 describe('planner', () => {
   it('plans the example school without clashes and with every required rule kept', () => {
     const school = demoSchool();
-    const solution = plan(school, 150_000);
+    const solution = plan(school, 50_000);
     const check = checkPlan({ ...school, plan: solution.plan });
     expect(check.unplaced).toEqual([]);
     expect(check.clashes).toEqual([]);
