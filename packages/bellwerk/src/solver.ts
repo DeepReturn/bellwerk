@@ -83,6 +83,14 @@ const COLD = 0.4;
  */
 const REPAIR = { heat: 4, share: 0.5, every: 400, low: 15, top: 600, grow: 1.15, shrink: 0.98 };
 const WANT = { low: 40, top: 1000, grow: 1.15, shrink: 0.99 };
+/**
+ * While repairing, how often a move weighs every possible time by its real cost instead of a few by their clashes.
+ * What one block in the way costs depends on the seed. Some schools need a low price and others a high one, and
+ * searches that run side by side then cover both.
+ */
+const WEIGH = { share: 0.8, times: 100, perClash: [20, 5], noise: 5 };
+/** How many blocks a move may push out on top of the ones in its way, and how many times are tried for each. */
+const CHAIN = { blocks: 3, tries: 6 };
 
 export class Solver {
   private readonly c: Compiled;
@@ -95,6 +103,7 @@ export class Solver {
   private readonly pull: Float64Array;
   private real = 0;
   private readonly rand: () => number;
+  private readonly perClash: number;
 
   private readonly movable: number[];
   /** Evaluators of the "at most so many days" rule. */
@@ -130,6 +139,7 @@ export class Solver {
     this.timeMs = options.maxMoves === undefined ? (options.timeMs ?? 20_000) : Infinity;
     this.maxMoves = options.maxMoves ?? Infinity;
     this.rand = random(options.seed ?? 1);
+    this.perClash = WEIGH.perClash[Math.abs(options.seed ?? 1) % 2] ?? 5;
     this.c = compile(school);
     this.state = new State(this.c);
     this.evals = buildEvaluators(this.c, this.state);
@@ -164,7 +174,7 @@ export class Solver {
       const s = want.start[a.index]!;
       if (s < 0 || this.state.start[a.index]! >= 0 || !a.starts.includes(s)) continue;
       const wanted = a.parts.map((_, i) => want.room[a.firstPart + i]!);
-      if (this.probe(a, s, wanted) && !this.clash.length) this.state.place(a.index, s, this.picked);
+      if (this.probe(a, s, 0, wanted)) this.state.place(a.index, s, this.picked);
     }
   }
 
@@ -184,71 +194,85 @@ export class Solver {
 
   /**
    * Finds out what is in the way of putting `a` at `s`, and picks rooms.
-   * Returns false when something that can't move is in the way.
+   * Returns false when something that can't move is in the way, or more than
+   * `limit` blocks. Most of the planning time is spent here.
    */
-  private probe(a: Activity, s: number, preferred?: number[]): boolean {
+  private probe(a: Activity, s: number, limit = Infinity, preferred?: number[]): boolean {
     const { busy } = this.state;
     const { slots, weeks, blocked, activities } = this.c;
-    this.clash.length = 0;
-    this.picked.length = 0;
+    const { clash, picked, mark } = this;
+    const { length } = a;
+    clash.length = 0;
+    picked.length = 0;
     const m = ++this.marker;
-    for (const r of a.resources)
-      for (let k = 0; k < a.length; k++) {
-        const other = busy[r * slots + s + k]! - 1;
-        if (other < 0 || other === a.index || this.mark[other] === m) continue;
-        if (activities[other]!.lockedStart >= 0) return false;
-        this.mark[other] = m;
-        this.clash.push(other);
+    mark[a.index] = m;
+    for (const r of a.resources) {
+      const from = r * slots + s;
+      for (let k = 0; k < length; k++) {
+        const other = busy[from + k]! - 1;
+        if (other < 0 || mark[other] === m) continue;
+        if (clash.length >= limit || activities[other]!.lockedStart >= 0) return false;
+        mark[other] = m;
+        clash.push(other);
       }
-    if (!this.relaxed) {
+    }
+    if (!this.relaxed && a.apart.length) {
       const { periods } = this.c;
       const day = Math.floor(s / periods);
       for (const { activity: other, days } of a.apart) {
         const at = this.state.start[other]!;
-        if (at < 0 || this.mark[other] === m) continue;
-        if (days ? Math.abs(Math.floor(at / periods) - day) >= days : at >= s + a.length || at + activities[other]!.length <= s) continue;
-        if (activities[other]!.lockedStart >= 0) return false;
-        this.mark[other] = m;
-        this.clash.push(other);
+        if (at < 0 || mark[other] === m) continue;
+        if (days ? Math.abs(Math.floor(at / periods) - day) >= days : at >= s + length || at + activities[other]!.length <= s) continue;
+        if (clash.length >= limit || activities[other]!.lockedStart >= 0) return false;
+        mark[other] = m;
+        clash.push(other);
       }
     }
     for (let i = 0; i < a.parts.length; i++) {
-      const rooms = a.parts[i]!.rooms;
+      const { rooms } = a.parts[i]!;
       if (!rooms.length) {
-        this.picked.push(-1);
+        picked.push(-1);
         continue;
       }
+      const full = clash.length >= limit;
+      const first = preferred && rooms.includes(preferred[i]!) ? preferred[i]! : -1;
       let bestRoom = -1;
       let bestCost = Infinity;
-      for (let j = 0; j < rooms.length && bestCost > 0; j++) {
-        const room = preferred && j === 0 && rooms.includes(preferred[i]!) ? preferred[i]! : rooms[j]!;
-        if (this.picked.includes(room)) continue;
+      for (let j = first < 0 ? 0 : -1; j < rooms.length && bestCost > 0; j++) {
+        const room = j < 0 ? first : rooms[j]!;
+        if (picked.includes(room)) continue;
         let cost = 0;
-        search: for (const w of a.weeks)
-          for (let k = 0; k < a.length; k++) {
-            const cell = (room * weeks + w) * slots + s + k;
-            const other = busy[cell]! - 1;
-            if (blocked[cell] || (other >= 0 && activities[other]!.lockedStart >= 0)) {
+        search: for (const w of a.weeks) {
+          const from = (room * weeks + w) * slots + s;
+          for (let k = 0; k < length; k++) {
+            const other = busy[from + k]! - 1;
+            if (blocked[from + k] || (other >= 0 && activities[other]!.lockedStart >= 0)) {
               cost = Infinity;
               break search;
             }
-            if (other >= 0 && other !== a.index && this.mark[other] !== m) cost += this.weight[other]!;
+            if (other < 0 || mark[other] === m) continue;
+            cost += this.weight[other]!;
+            if (full || cost >= bestCost) {
+              cost = Infinity;
+              break search;
+            }
           }
+        }
         if (cost < bestCost) {
           bestCost = cost;
           bestRoom = room;
         }
       }
       if (bestRoom < 0) return false;
-      this.picked.push(bestRoom);
+      picked.push(bestRoom);
       if (bestCost > 0)
         for (const w of a.weeks)
-          for (let k = 0; k < a.length; k++) {
+          for (let k = 0; k < length; k++) {
             const other = busy[(bestRoom * weeks + w) * slots + s + k]! - 1;
-            if (other >= 0 && other !== a.index && this.mark[other] !== m) {
-              this.mark[other] = m;
-              this.clash.push(other);
-            }
+            if (other < 0 || mark[other] === m) continue;
+            if (clash.length >= limit) return false;
+            mark[other] = m;
+            clash.push(other);
           }
     }
     return true;
@@ -390,11 +414,12 @@ export class Solver {
   private touched = new Int32Array(0);
   private touchMark = 0;
 
+  private roomsOf(a: Activity): number[] {
+    return a.parts.map((_, i) => this.state.room[a.firstPart + i]!);
+  }
+
   private lift(activity: number): void {
-    const a = this.c.activities[activity]!;
-    const rooms: number[] = [];
-    for (let i = 0; i < a.parts.length; i++) rooms.push(this.state.room[a.firstPart + i]!);
-    this.trail.push({ activity, start: this.state.start[activity]!, rooms });
+    this.trail.push({ activity, start: this.state.start[activity]!, rooms: this.roomsOf(this.c.activities[activity]!) });
     this.state.remove(activity);
   }
 
@@ -428,7 +453,7 @@ export class Solver {
     for (let i = -1; i < n && looked < 14; i++) {
       const s = i < 0 ? slotHint : a.starts[(offset + i) % n]!;
       if (s === avoid || (i < 0 && !a.starts.includes(s))) continue;
-      if (!this.probe(a, s) || this.clash.length) continue;
+      if (!this.probe(a, s, 0)) continue;
       looked++;
       const rooms = this.picked.slice();
       const v = this.delta(a, s, rooms);
@@ -442,6 +467,39 @@ export class Solver {
     this.state.place(activity, bestSlot, bestRooms);
     this.rescoreTrailed(activity);
     return true;
+  }
+
+  /** Puts a block where a single other one is in the way, and returns that one. -1 when there is no such place. */
+  private pushOut(activity: number): number {
+    const a = this.c.activities[activity]!;
+    const n = a.starts.length;
+    const offset = Math.floor(this.rand() * n);
+    let bestValue = Infinity;
+    let bestSlot = -1;
+    let bestRooms: number[] = [];
+    let out = -1;
+    let looked = 0;
+    for (let i = 0; i < n && looked < CHAIN.tries; i++) {
+      const s = a.starts[(offset + i) % n]!;
+      if (!this.probe(a, s, 1) || !this.clash.length) continue;
+      const other = this.clash[0]!;
+      if (this.trail.some((t) => t.activity === other)) continue;
+      looked++;
+      const rooms = this.picked.slice();
+      const v = this.delta(a, s, rooms) + (this.repairing ? 0.1 * this.want[other]! : 0);
+      if (v < bestValue) {
+        bestValue = v;
+        bestSlot = s;
+        bestRooms = rooms;
+        out = other;
+      }
+    }
+    if (out < 0) return -1;
+    this.lift(out);
+    this.state.place(activity, bestSlot, bestRooms);
+    this.rescoreTrailed(activity);
+    this.rescoreTrailed(out);
+    return out;
   }
 
   private pickForImprove(): Activity {
@@ -518,17 +576,13 @@ export class Solver {
   /** Slot that would mend the broken rule `pickForImprove` found, or -1. */
   private aim = -1;
 
-  private improveStep(temperature: number): void {
-    this.aim = -1;
-    const a = this.pickForImprove();
-    const old = this.state.start[a.index]!;
-    if (a.starts.length < 2 && old >= 0 && !a.parts.some((p) => p.rooms.length > 1)) return;
-    // Look at a few targets and take the most promising one.
+  /** Looks at a few times and takes the one with the fewest blocks in the way. */
+  private guessTime(a: Activity, old: number): number {
     let target = -1;
     let fewest = Infinity;
     for (let i = 0; i < 6; i++) {
       const s = i === 0 && this.aim >= 0 ? this.aim : a.starts[Math.floor(this.rand() * a.starts.length)]!;
-      if (s === old || !this.probe(a, s) || this.clash.length > 6) continue;
+      if (s === old || !this.probe(a, s, 6)) continue;
       let v = this.clash.length + this.rand() * 2;
       // Blocks that are hard to place should stay where they are.
       if (this.repairing) for (const o of this.clash) v += 0.01 * (this.want[o]! - WANT.low);
@@ -537,6 +591,37 @@ export class Solver {
         target = s;
       }
     }
+    return target;
+  }
+
+  /** Works out what each time would do to the rules. Slower, but it finds the rare time that mends a tight plan. */
+  private weighTimes(a: Activity, old: number): number {
+    const rooms = this.roomsOf(a);
+    if (old >= 0) this.state.remove(a.index);
+    let target = -1;
+    let lowest = Infinity;
+    const all = a.starts.length <= WEIGH.times;
+    for (let i = 0; i < Math.min(a.starts.length, WEIGH.times); i++) {
+      const s = a.starts[all ? i : Math.floor(this.rand() * a.starts.length)]!;
+      if (s === old || !this.probe(a, s, 6)) continue;
+      let v = this.rand() * WEIGH.noise;
+      for (const o of this.clash) v += this.perClash + 0.1 * (this.want[o]! - WANT.low);
+      v += this.delta(a, s, this.picked);
+      if (v < lowest) {
+        lowest = v;
+        target = s;
+      }
+    }
+    if (old >= 0) this.state.place(a.index, old, rooms);
+    return target;
+  }
+
+  private improveStep(temperature: number): void {
+    this.aim = -1;
+    const a = this.pickForImprove();
+    const old = this.state.start[a.index]!;
+    if (a.starts.length < 2 && old >= 0 && !a.parts.some((p) => p.rooms.length > 1)) return;
+    const target = this.repairing && this.rand() < WEIGH.share ? this.weighTimes(a, old) : this.guessTime(a, old);
     if (target < 0) return;
     this.probe(a, target);
     const rooms = this.picked.slice();
@@ -553,7 +638,17 @@ export class Solver {
     for (const o of clash) this.rescoreTrailed(o);
 
     const homeless: number[] = [];
-    for (const o of clash) if (!this.reinsert(o, old, target)) homeless.push(o);
+    let spare = CHAIN.blocks;
+    // `clash` grows while a block without a free place pushes out another one.
+    for (const o of clash) {
+      if (this.reinsert(o, old, target)) continue;
+      const out = spare > 0 ? this.pushOut(o) : -1;
+      if (out < 0) homeless.push(o);
+      else {
+        spare--;
+        clash.push(out);
+      }
+    }
     // A block may take the place of an unplaced one, but never leave more unplaced than before.
     if (!this.repairing && homeless.length > (old < 0 ? 1 : 0)) {
       this.undo();

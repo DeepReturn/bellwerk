@@ -137,22 +137,23 @@ describe('planner', () => {
 });
 
 describe('tight schools', () => {
-  /** Five classes with all 25 periods filled, where every teacher also needs a day off and few gaps. Single moves nearly always break something. */
-  function full(): School {
+  /** Classes with all 25 periods filled, where every teacher also needs a day off and few gaps. Single moves nearly always break something. */
+  function full(classes: number, teachers: number, doubles: number): School {
     const s = tiny([], [
       { id: 'spread', type: 'lesson.spread', required: true, params: { days: 1 } },
       { id: 'days', type: 'teacher.maxDays', required: true, params: { max: 4 } },
       { id: 'gaps', type: 'teacher.maxGaps', required: true, params: { max: 2 } },
       { id: 'full', type: 'class.noGaps', required: true, params: { max: 0 } },
     ], 5, 5);
-    s.classes = Array.from({ length: 5 }, (_, i) => ({ id: `c${i}`, name: `c${i}` }));
-    s.teachers = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, name: `t${i}` }));
-    s.lessons = s.classes.flatMap((c, i) => Array.from({ length: 7 }, (_, k) => ({ id: `${c.id}-${k}`, subjectId: 'ma', teacherIds: [`t${(i * 2 + k) % 9}`], audience: [{ classId: c.id }], blocks: [1, 1, 1, ...(k < 4 ? [1] : [])] })));
+    s.classes = Array.from({ length: classes }, (_, i) => ({ id: `c${i}`, name: `c${i}` }));
+    s.teachers = Array.from({ length: teachers }, (_, i) => ({ id: `t${i}`, name: `t${i}` }));
+    s.lessons = s.classes.flatMap((c, i) => Array.from({ length: 7 }, (_, k) => ({ id: `${c.id}-${k}`, subjectId: 'ma', teacherIds: [`t${(i * 2 + k) % teachers}`], audience: [{ classId: c.id }], blocks: k < doubles ? [2, 2] : k < 4 ? [1, 1, 1, 1] : [1, 1, 1] })));
     return s;
   }
   it.each([1, 2, 3])('fills a week with no room to spare, seed %i', (seed) => {
-    const s = full();
-    const solution = plan(s, 60_000, seed);
-    expect(solution).toMatchObject({ unplaced: 0, required: 0 });
+    expect(plan(full(5, 9, 0), 60_000, seed)).toMatchObject({ unplaced: 0, required: 0 });
+  });
+  it.each([3, 4])('fills a full week with double lessons, seed %i', (seed) => {
+    expect(plan(full(8, 15, 2), 60_000, seed)).toMatchObject({ unplaced: 0, required: 0 });
   });
 });
