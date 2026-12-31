@@ -21,7 +21,7 @@ Bellwerk is an open source alternative to timetabling programs such as Untis. En
 You need [Node.js](https://nodejs.org) 22.12 or newer.
 
 ```sh
-git clone https://github.com/LucaKern/bellwerk.git
+git clone https://github.com/DeepReturn/bellwerk.git
 cd bellwerk
 npm install
 npm run dev
