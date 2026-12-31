@@ -142,6 +142,72 @@ await Promise.all([
       }
     }),
   ),
+  test('shows recurring break duties only in the selected teacher timetable', async (page) => {
+    // No personal data: a small school with duties before, between and after lessons.
+    const school = {
+      format: 'bellwerk', version: 1, name: 'Duty fixture',
+      days: [{ name: 'Monday', weekday: 1 }, { name: 'Tuesday', weekday: 2 }],
+      periods: [{ name: '1', start: '08:00', end: '08:45', breakAfter: true }, { name: '2', start: '09:00', end: '09:45' }, { name: '3', start: '09:45', end: '10:30' }],
+      teachers: [{ id: 'a', name: 'Teacher A' }, { id: 'b', name: 'Teacher B' }, { id: 'c', name: 'Teacher C' }],
+      classes: [{ id: 'class', name: 'Class 1' }], rooms: [{ id: 'room', name: 'Room 1' }],
+      subjects: [{ id: 'math', name: 'Math' }],
+      lessons: [
+        { id: 'first', subjectId: 'math', teacherIds: ['a'], audience: [{ classId: 'class' }], blocks: [1], roomIds: ['room'], week: 'A' },
+        { id: 'double', subjectId: 'math', teacherIds: ['a'], audience: [{ classId: 'class' }], blocks: [2], roomIds: ['room'] },
+      ],
+      plan: [{ lessonId: 'first', block: 0, day: 0, period: 0, roomId: 'room' }, { lessonId: 'double', block: 0, day: 0, period: 1, roomId: 'room' }],
+      rules: [],
+      dutyPosts: [
+        { id: 'gate', name: 'Gate', after: -1 },
+        { id: 'hall', name: 'Hall', after: 0 },
+        { id: 'yard', name: 'Yard', after: 0 },
+        { id: 'last', name: 'Library', after: 2 },
+        { id: 'other', name: 'Office', after: 0 },
+      ],
+      duties: [
+        { teacherId: 'a', postId: 'gate', day: 0 },
+        { teacherId: 'a', postId: 'hall', day: 0 },
+        { teacherId: 'a', postId: 'yard', day: 0 },
+        { teacherId: 'a', postId: 'last', day: 1 },
+        { teacherId: 'b', postId: 'other', day: 0 },
+      ],
+    };
+    await page.addInitScript((fixture) => localStorage.setItem('bellwerk.school', JSON.stringify(fixture)), school);
+    await page.reload();
+    const markers = page.locator('.duty-markers');
+    assert.equal(await markers.count(), 0);
+    await page.getByRole('tab', { name: 'Teachers' }).click();
+    assert.deepEqual(await markers.locator('li').allTextContents(), ['Break duty: Gate', 'Break duty: Hall', 'Break duty: Yard', 'Break duty: Library']);
+    const breakRow = markers.filter({ hasText: 'Hall' });
+    const first = await page.locator('.stack .card').first().boundingBox();
+    const duty = await breakRow.boundingBox();
+    const second = await page.locator('.stack .card').last().boundingBox();
+    assert.ok(first.y + first.height <= duty.y && duty.y + duty.height <= second.y, 'duty must fit between lesson cards');
+    const before = await markers.filter({ hasText: 'Gate' }).boundingBox();
+    const after = await markers.filter({ hasText: 'Library' }).boundingBox();
+    assert.ok(before.y + before.height <= first.y && second.y + second.height <= after.y);
+    if (shots) await page.screenshot({ path: `${shots}/teacher-duties.png` });
+    await page.locator('.stack .card').last().click();
+    await page.getByRole('button', { name: 'Take out' }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    assert.equal(await markers.locator('li').count(), 4);
+    if (shots) await page.screenshot({ path: `${shots}/teacher-duties-mobile.png` });
+    await page.setViewportSize({ width: 1360, height: 860 });
+    await page.getByRole('button', { name: 'Week B' }).click();
+    assert.equal(await markers.locator('li').count(), 4);
+    assert.equal(await page.locator('.stack .card').count(), 1);
+    await page.getByRole('button', { name: 'Teacher B' }).click();
+    assert.deepEqual(await markers.locator('li').allTextContents(), ['Break duty: Office']);
+    await page.getByRole('button', { name: 'Teacher C' }).click();
+    assert.equal(await markers.count(), 0);
+    await page.getByRole('button', { name: 'Teacher B' }).click();
+    await page.getByRole('tab', { name: 'Rooms' }).click();
+    assert.equal(await markers.count(), 0);
+    await page.getByRole('tab', { name: 'Teachers' }).click();
+    assert.deepEqual(await markers.locator('li').allTextContents(), ['Break duty: Office']);
+  }),
   test('builds a small school by hand', async (page) => {
     await page.getByRole('button', { name: 'Start empty' }).click();
     const list = page.locator('.side .list');
