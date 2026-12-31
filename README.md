@@ -22,7 +22,9 @@ Bellwerk is an open source alternative to timetabling programs such as Untis. En
 
 ## Try it
 
-You need [Node.js](https://nodejs.org) 22.12 or newer.
+**[Open Bellwerk in your browser](https://deepreturn.github.io/bellwerk/)**, open the example school and press **Plan timetable**. The page only delivers the app. What you enter stays in your browser.
+
+To run it from the code, you need [Node.js](https://nodejs.org) 22.12 or newer.
 
 ```sh
 git clone https://github.com/DeepReturn/bellwerk.git
@@ -30,8 +32,6 @@ cd bellwerk
 npm install
 npm run dev
 ```
-
-Open the example school and press **Plan timetable**.
 
 `npm run build` also writes `apps/web/dist/bellwerk.html`. That one file is the whole app. It works offline with a double click, so you can put it on a USB stick or a school share.
 
