@@ -103,8 +103,17 @@ export class LessonView {
   lesson(i: number): number {
     return this.items[i]!.lesson;
   }
+  /** 0 for the first block of a lesson that the rule looks at, 1 for the second, and so on. */
   block(i: number): number {
     return this.items[i]!.block;
+  }
+  /** From the end of this block to the end of the students' last lesson that day, in periods. */
+  periodsAfter(i: number): number {
+    const { part, length } = this.items[i]!;
+    const end = this.period(i) + length - 1;
+    let after = 0;
+    for (const r of this.state.c.parts[part]!.part.students) after = Math.max(after, this.state.dayLast(r, this.day(i)) - end);
+    return after;
   }
   at(i: number): Slot {
     return [this.day(i), this.period(i)];
@@ -139,6 +148,8 @@ export interface PersonRule<P extends ParamSpecs = ParamSpecs> extends RuleBase<
  */
 export interface LessonRule<P extends ParamSpecs = ParamSpecs> extends RuleBase<P> {
   scope: 'lesson' | 'lessons';
+  /** Set when the rule asks for `periodsAfter`, so that it is checked again whenever these students' day changes. */
+  watchesStudents?: boolean;
   check(view: LessonView, params: ParamValues<P>, report?: Report): number;
 }
 

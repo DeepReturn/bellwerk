@@ -83,7 +83,7 @@ function RuleForm({ school, rule, patch }: { school: School; rule: RuleInstance;
         {Object.entries(def.params as Record<string, ParamSpec>).map(([key, spec]) =>
           spec.kind === 'number' ? <label key={key}>{label(key)}<input type="number" min={spec.min} max={spec.max} value={values[key] as number} onChange={(e) => e.target.value !== '' && set(key, Math.min(spec.max, Math.max(spec.min, Math.round(Number(e.target.value)))))} /></label>
           : spec.kind === 'period' ? <label key={key}>{label(key)}<select value={values[key] as number} onChange={(e) => set(key, Number(e.target.value))}>{school.periods.map((p, i) => <option key={i} value={i}>{p.name}</option>)}</select></label>
-          : <div key={key}><h3>{label(key)}</h3><WeekGrid school={school} label={label(key)} positive={rule.type === 'lesson.onlyAt'} value={values[key] as Slot[]} onChange={(s) => set(key, s)} /></div>,
+          : <div key={key}><h3>{label(key)}</h3><WeekGrid school={school} label={label(key)} positive={rule.type === 'lesson.onlyAt' || rule.type === 'lessons.maxAtTimes'} value={values[key] as Slot[]} onChange={(s) => set(key, s)} /></div>,
         )}
       </div>
       {targets.map(([key, title, options]) => {

@@ -1,5 +1,5 @@
 import type { Compiled } from './compile.js';
-import type { RuleInstance } from './model.js';
+import { targetBlocks, type RuleInstance, type RuleTarget } from './model.js';
 import { getRule, LessonView, PersonView, resolveParams, targetLessons, type LessonRule, type PersonRule, type Report, type Rule } from './rules/index.js';
 import type { State } from './state.js';
 
@@ -14,6 +14,8 @@ export interface Evaluator {
   factor: number;
   /** Resource index for person rules, -1 for lesson rules. */
   resource: number;
+  /** Resources whose week the rule looks at. */
+  watch: number[];
   /** Lesson indexes for lesson rules. */
   lessons: number[];
   run(report?: Report): number;
@@ -37,17 +39,17 @@ export function buildEvaluators(c: Compiled, state: State): EvaluatorSet {
   const lessonIndex = new Map(school.lessons.map((l, i) => [l.id, i]));
   const partOf = new Map<string, number>();
   c.parts.forEach((p, i) => partOf.set(`${p.part.lesson}#${p.part.block}`, i));
-  const lessonView = (lessons: number[], blocks?: number[]): LessonView =>
+  const lessonView = (lessons: number[], on?: RuleTarget): LessonView =>
     new LessonView(
       state,
       lessons.flatMap((li) =>
-        school.lessons[li]!.blocks.map((length, block) => ({
+        targetBlocks(school.lessons[li]!, on).map((block, rank) => ({
           part: partOf.get(`${li}#${block}`)!,
           activity: c.activityOf[li]![block]!,
           lesson: li,
-          block,
-          length,
-        })).filter((x) => !blocks || blocks.includes(x.block)),
+          block: rank,
+          length: school.lessons[li]!.blocks[block]!,
+        })),
       ),
     );
 
@@ -72,7 +74,7 @@ export function buildEvaluators(c: Compiled, state: State): EvaluatorSet {
         // A class split into many cohorts would shout over all others, because one
         // awkward lesson breaks the rule for each of its cohorts.
         const share = kind === 'cohort' ? 1 / (crowd.get(r.classIds[0]!) ?? 1) : 1;
-        list.push({ ...base, factor: factor * share, resource, lessons: [], run: (report) => check(view, params, report) });
+        list.push({ ...base, factor: factor * share, resource, watch: [resource], lessons: [], run: (report) => check(view, params, report) });
       });
     } else {
       const lessons = targetLessons(school, instance).map((id) => lessonIndex.get(id)!);
@@ -81,9 +83,12 @@ export function buildEvaluators(c: Compiled, state: State): EvaluatorSet {
         if (!set.length) continue;
         // One block can't be spread or change rooms, so skip those checks.
         if (rule.type === 'lesson.spread' && school.lessons[set[0]!]!.blocks.length < 2) continue;
-        const view = lessonView(set, instance.on?.blocks);
-        const { check } = rule as LessonRule;
-        list.push({ ...base, resource: -1, lessons: set, run: (report) => check(view, params, report) });
+        const view = lessonView(set, instance.on);
+        const { check, watchesStudents } = rule as LessonRule;
+        const watch = watchesStudents
+          ? [...new Set(set.flatMap((li) => c.activityOf[li]!.flatMap((_, b) => c.parts[partOf.get(`${li}#${b}`)!]!.part.students)))]
+          : [];
+        list.push({ ...base, resource: -1, watch, lessons: set, run: (report) => check(view, params, report) });
       }
     }
   }
@@ -91,7 +96,7 @@ export function buildEvaluators(c: Compiled, state: State): EvaluatorSet {
   const byResource = new Map<number, number[]>();
   const byLesson = new Map<number, number[]>();
   list.forEach((e, i) => {
-    if (e.resource >= 0) byResource.set(e.resource, [...(byResource.get(e.resource) ?? []), i]);
+    for (const r of e.watch) byResource.set(r, [...(byResource.get(r) ?? []), i]);
     for (const l of e.lessons) {
       const known = byLesson.get(l);
       if (known) known.push(i);

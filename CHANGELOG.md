@@ -3,6 +3,10 @@
 ## Not released yet
 
 - Better plans for tight schools. The planner weighs every possible time of a lesson, moves up to three more lessons out of the way, and tries different settings in searches that run side by side.
+- Five new rules: last lesson of the day, side by side, on the same day, at most so many at the same time, and at most so many at certain times.
+- "On different days" can ask for more than one day in between, and "One after the other" follows the order in which the lessons were picked.
+- Rules about several lessons can look at single blocks of a lesson (`blocksOf` in the file format).
+- The FET import reads many more rules, among them those about single activities. Rules and blocked times for a whole year now reach all its classes. Before, blocked times of a year were lost without a notice.
 
 ## 0.1.0 (2026-12-31)
 

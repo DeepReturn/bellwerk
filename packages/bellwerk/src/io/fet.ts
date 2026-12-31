@@ -79,6 +79,9 @@ export function importFet(xml: string): ImportResult {
   const mentioned = new Set(activityNodes.flatMap((a) => texts(a, 'Students')));
   const classes: SchoolClass[] = [];
   const audienceOf = new Map<string, Audience>();
+  /** Classes behind any set of students, also a whole year or a group that no lesson names. */
+  const classesOf = new Map<string, string[]>();
+  const yearClasses = new Map<string, string[]>();
   for (const year of children(child(root, 'Students_List'), 'Year')) {
     const yearName = text(year, 'Name');
     const groups = children(year, 'Group').map((g) => ({
@@ -106,6 +109,11 @@ export function importFet(xml: string): ImportResult {
         ];
     for (const s of sources) {
       const id = classIds.get(s.name);
+      yearClasses.set(yearName, [...(yearClasses.get(yearName) ?? []), id]);
+      for (const n of [yearName, s.name, ...s.parts.map((x) => x.name)]) {
+        const known = classesOf.get(n) ?? [];
+        if (!known.includes(id)) classesOf.set(n, [...known, id]);
+      }
       const groupIds = new Ids('g');
       const seen = new Set<string>();
       const list: Group[] = [];
@@ -165,6 +173,7 @@ export function importFet(xml: string): ImportResult {
       const s =
         n.name === 'Preferred_Time_Slot' ? slot(n, 'Preferred_Day', 'Preferred_Hour')
         : n.name === 'Preferred_Starting_Time' ? slot(n, 'Preferred_Starting_Day', 'Preferred_Starting_Hour')
+        : n.name === 'Selected_Time_Slot' ? slot(n, 'Selected_Day', 'Selected_Hour')
         : n.name === 'Not_Available_Time' || n.name === 'Break_Time' ? slot(n, 'Day', 'Hour')
         : undefined;
       return s ? [s] : [];
@@ -202,7 +211,24 @@ export function importFet(xml: string): ImportResult {
   };
   const roomsIn = (c: XmlNode): string[] => [...texts(c, 'Preferred_Room'), ...texts(c, 'Room')];
   const plan: Placement[] = [];
-  const sameTime = new Map<string, { lessons: string[]; blocks: Set<number>; node: XmlNode }>();
+  /** The lessons of some activities in the order given, narrowed to these blocks. */
+  const targetOf = (list: FetActivity[]): RuleTarget => {
+    const blocks = new Map<string, number[]>();
+    for (const a of list) blocks.set(a.lessonId, [...(blocks.get(a.lessonId) ?? []), a.block].sort((x, y) => x - y));
+    const partly = [...blocks].filter(([id, b]) => new Set(b).size < lessonById.get(id)!.blocks.length);
+    return { lessonIds: [...blocks.keys()], ...(partly.length ? { blocksOf: Object.fromEntries(partly) } : {}) };
+  };
+  /** Rules that compare the first blocks with each other, the second ones, and so on. Each row holds one block of every lesson. */
+  const rows = new Map<string, { node: XmlNode; type: string; rows: FetActivity[][] }>();
+  const addRow = (c: XmlNode, type: string, list: FetActivity[]): boolean => {
+    const row = [...new Set(list)].sort((a, b) => (a.lessonId < b.lessonId ? -1 : 1));
+    if (row.length < 2 || new Set(row.map((a) => a.lessonId)).size !== row.length) return false;
+    const key = [type, text(c, 'Weight_Percentage'), ...row.map((a) => a.lessonId)].join('\u0000');
+    const entry = rows.get(key) ?? { node: c, type, rows: [] };
+    entry.rows.push(row);
+    rows.set(key, entry);
+    return true;
+  };
   const covers = (s: Slot[], length: number): Slot[] => {
     const set = new Map<string, Slot>();
     for (const [d, p] of s) for (let k = 0; k < length && p + k < hourNames.length; k++) set.set(`${d}:${p + k}`, [d, p + k]);
@@ -233,11 +259,12 @@ export function importFet(xml: string): ImportResult {
         const t = text(c, 'Teacher_Name') || text(c, 'Teacher');
         if (teacherIds.has(t)) addRule(c, type, personRule.params(c), { teacherIds: [teacherIds.get(t)] });
       } else if (person[1] === 'StudentsSet') {
-        const a = audienceOf.get(text(c, 'Students') || text(c, 'Students_Name'));
-        if (!a) skip();
+        const set = text(c, 'Students') || text(c, 'Students_Name');
+        const ids = classesOf.get(set);
+        if (!ids) skip();
         else {
-          if (a.groupId) notes.add('changed', `${name} for a group, now for its whole class`);
-          addRule(c, type, personRule.params(c), { classIds: [a.classId] });
+          if (audienceOf.get(set)?.groupId) notes.add('changed', `${name} for a group, now for its whole class`);
+          addRule(c, type, personRule.params(c), { classIds: [...ids] });
         }
       } else addRule(c, type, personRule.params(c));
       continue;
@@ -260,8 +287,12 @@ export function importFet(xml: string): ImportResult {
       case 'StudentsSetNotAvailableTimes': {
         const a = audienceOf.get(text(c, 'Students'));
         const cls = classes.find((x) => x.id === a?.classId);
-        const target = a?.groupId ? cls?.groups?.find((g) => g.id === a.groupId) : cls;
-        if (target) target.blocked = [...(target.blocked ?? []), ...slotList(c)];
+        const year = a ? undefined : yearClasses.get(text(c, 'Students'));
+        const targets = year ? classes.filter((x) => year.includes(x.id)) : [a?.groupId ? cls?.groups?.find((g) => g.id === a.groupId) : cls];
+        for (const target of targets) {
+          if (target) target.blocked = [...(target.blocked ?? []), ...slotList(c)];
+          else if (slotList(c).length) skip();
+        }
         break;
       }
       case 'MinDaysBetweenActivities': {
@@ -271,29 +302,45 @@ export function importFet(xml: string): ImportResult {
         if (inLesson.size === 1) {
           const id = [...inLesson][0]!;
           addRule(c, 'lesson.spread', { days }, blocksOf(id, ids.map((x) => activities.get(x)!.block)));
-        } else if (days === 1) {
-          addRule(c, 'lessons.notOnSameDay', {}, { lessonIds: [...inLesson] });
-          for (const id of inLesson)
-            if (ids.filter((x) => activities.get(x)!.lessonId === id).length > 1) addRule(c, 'lesson.spread', { days }, { lessonIds: [id] });
-        } else skip();
+        } else {
+          const list = ids.map((id) => activities.get(id)!);
+          addRule(c, 'lessons.notOnSameDay', { days }, targetOf(list));
+          for (const id of inLesson) {
+            const own = list.filter((a) => a.lessonId === id).map((a) => a.block);
+            if (own.length > 1) addRule(c, 'lesson.spread', { days }, blocksOf(id, own));
+          }
+        }
         break;
       }
-      case 'ActivitiesSameStartingTime': {
-        const list = ids.map((id) => activities.get(id)!);
-        const blocks = new Set(list.map((a) => a.block));
-        const key = [...new Set(list.map((a) => a.lessonId))].sort();
-        if (blocks.size !== 1 || key.length !== list.length) {
-          skip();
-          break;
-        }
-        const entry = sameTime.get(key.join()) ?? { lessons: key, blocks: new Set<number>(), node: c };
-        entry.blocks.add(list[0]!.block);
-        sameTime.set(key.join(), entry);
+      case 'ActivitiesSameStartingTime':
+      case 'ActivitiesSameStartingDay':
+        if (!addRow(c, name.endsWith('Day') ? 'lessons.sameDay' : 'lessons.sameTime', ids.map((id) => activities.get(id)!))) skip();
+        break;
+      case 'TwoActivitiesConsecutive':
+      case 'TwoActivitiesGrouped':
+      case 'ThreeActivitiesGrouped': {
+        const list = ['First', 'Second', 'Third'].flatMap((n) => activities.get(text(c, `${n}_Activity_Id`)) ?? []);
+        if (list.length < 2) break;
+        const target = targetOf(list);
+        if (target.lessonIds!.length < list.length) skip();
+        else addRule(c, name.endsWith('Consecutive') ? 'lessons.backToBack' : 'lessons.adjacent', {}, target);
         break;
       }
       case 'ActivitiesNotOverlapping':
-        addRule(c, 'lessons.notAtSameTime', {}, { lessonIds: [...new Set(ids.map((id) => activities.get(id)!.lessonId))] });
+        if (ids.length) addRule(c, 'lessons.notAtSameTime', {}, targetOf(ids.map((id) => activities.get(id)!)));
         break;
+      case 'ActivitiesOccupyMaxTimeSlotsFromSelection':
+        if (ids.length) addRule(c, 'lessons.maxAtTimes', { max: num(c, 'Max_Number_of_Occupied_Time_Slots'), slots: slotList(c) }, targetOf(ids.map((id) => activities.get(id)!)));
+        break;
+      case 'ActivitiesMaxSimultaneousInSelectedTimeSlots':
+        if (slotList(c).length < dayNames.length * hourNames.length) skip();
+        else if (ids.length) addRule(c, 'lessons.maxAtOnce', { max: num(c, 'Max_Number_of_Simultaneous_Activities') }, targetOf(ids.map((id) => activities.get(id)!)));
+        break;
+      case 'ActivityEndsStudentsDay': {
+        const a = activities.get(text(c, 'Activity_Id'));
+        if (a) addRule(c, 'lesson.endsDay', {}, blocksOf(a.lessonId, [a.block]));
+        break;
+      }
       case 'ActivityPreferredStartingTime': {
         const a = activities.get(text(c, 'Activity_Id'));
         const d = dayIndex.get(text(c, 'Preferred_Day') || text(c, 'Day'));
@@ -316,6 +363,7 @@ export function importFet(xml: string): ImportResult {
         addRule(c, 'lesson.onlyAt', { slots: name.endsWith('Slots') ? s : covers(s, a.length) }, blocksOf(a.lessonId, [a.block]));
         break;
       }
+      case 'ActivitiesEndStudentsDay':
       case 'ActivitiesPreferredStartingTimes':
       case 'ActivitiesPreferredTimeSlots':
       case 'SubactivitiesPreferredStartingTimes':
@@ -332,6 +380,10 @@ export function importFet(xml: string): ImportResult {
         const s = slotList(c);
         for (const id of lessonsWhere(matches)) {
           const hit = ofLesson.get(id)!.filter(matches);
+          if (name === 'ActivitiesEndStudentsDay') {
+            addRule(c, 'lesson.endsDay', {}, blocksOf(id, hit.map((a) => a.block)));
+            continue;
+          }
           const slots = name.endsWith('Slots') ? s : covers(s, Math.max(...hit.map((a) => a.length)));
           addRule(c, 'lesson.onlyAt', { slots }, blocksOf(id, hit.map((a) => a.block)));
         }
@@ -382,10 +434,12 @@ export function importFet(xml: string): ImportResult {
       if (own[0]!.length) l.roomIds = own[0]!;
     } else l.blockRoomIds = Object.fromEntries(own.map((r, i) => [i, r]));
   }
-  for (const s of sameTime.values()) {
-    const complete = s.lessons.every((id) => ofLesson.get(id)!.length === s.blocks.size);
-    if (complete) addRule(s.node, 'lessons.sameTime', {}, { lessonIds: s.lessons });
-    else for (let i = 0; i < s.blocks.size; i++) notes.add('skipped', 'ActivitiesSameStartingTime for part of a lesson');
+  for (const { node, type, rows: list } of rows.values()) {
+    const sorted = [...list].sort((a, b) => a[0]!.block - b[0]!.block);
+    // One rule can hold several rows as long as every lesson's blocks come in the same order.
+    const inOrder = sorted.every((row, i) => !i || row.every((a, k) => a.block > sorted[i - 1]![k]!.block));
+    if (inOrder) addRule(node, type, {}, targetOf(sorted.flat()));
+    else for (const row of sorted) addRule(node, type, {}, targetOf(row));
   }
 
   const school: School = {

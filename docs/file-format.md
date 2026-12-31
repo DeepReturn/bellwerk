@@ -27,7 +27,7 @@ A school is one JSON file in UTF-8. The types with all optional fields are in [`
 - **Times** are `[day, period]`, both counted from 0. `blocked` lists times that are never possible.
 - **Lessons** have `blocks`, the length of each weekly block: `[2, 1, 1]` is one double and two single periods. Any one of the `roomIds` will do, and the first is preferred. `week` is `"A"` or `"B"` for lessons every other week.
 - **Groups** belong to a class. Groups with the same `division` share no students and can have lessons at the same time. Groups of different divisions cannot. `cohorts` covers schools where that is too simple.
-- **Rules** have a `type` from `bellwerk rules`. `on` limits a rule to teachers, classes, subjects or lessons. A rule is a wish with a `weight` from 1 to 10 unless `required` is true.
+- **Rules** have a `type` from `bellwerk rules`. `on` limits a rule to teachers, classes, subjects or lessons. `blocks` narrows it to some blocks of each lesson, and `blocksOf` does the same for single lessons: `"on": { "lessonIds": ["math", "pe"], "blocksOf": { "math": [1] } }` means the second block of `math` and all of `pe`. A rule is a wish with a `weight` from 1 to 10 unless `required` is true.
 - **`plan`** holds the result. The planner never moves an entry with `"locked": true`.
 - **`dutyPosts`** are places that need someone during a break: `{ "id": "yard", "name": "School yard", "after": 1, "people": 2 }` is the break after the second period. `duties` says who does it on which day, and `dutyCovers` who takes over on a date.
 - **Teachers** can have a `target`, the periods a week they are employed for, and `maxDuties`.

@@ -120,7 +120,7 @@ export function diagnose(school: School): Finding[] {
   }
 
   for (const rule of school.rules) {
-    if (rule.disabled || !rule.required || rule.type !== 'lesson.spread' || rule.on?.blocks) continue;
+    if (rule.disabled || !rule.required || rule.type !== 'lesson.spread' || rule.on?.blocks || rule.on?.blocksOf) continue;
     for (const [li, l] of school.lessons.entries()) {
       if (rule.on?.lessonIds && !rule.on.lessonIds.includes(l.id)) continue;
       if (rule.on?.subjectIds && !rule.on.subjectIds.includes(l.subjectId)) continue;

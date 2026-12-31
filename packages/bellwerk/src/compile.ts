@@ -1,4 +1,4 @@
-import { roomsFor, type RuleInstance, type School, type Slot } from './model.js';
+import { roomsFor, targetBlocks, type RuleInstance, type School, type Slot } from './model.js';
 import { getRule, resolveParams, targetLessons } from './rules/index.js';
 
 /**
@@ -31,6 +31,8 @@ export interface Part {
   block: number;
   /** Acceptable rooms, best first, as base resource indexes (add the week to get the resource). */
   rooms: number[];
+  /** Resource indexes of its own students, without those of lessons it runs in parallel with. */
+  students: number[];
 }
 
 /** One thing to place: a lesson block, or several blocks that must run in parallel. */
@@ -132,7 +134,7 @@ function buildCohorts(school: School): CohortDraft[] {
   return [...cohorts.values()];
 }
 
-/** Blocks that a required "same time" rule ties together become one activity. */
+/** Blocks that a required "same time" rule ties together become one activity. Blocks are named "lesson#block". */
 function parallelGroups(school: School): Map<string, string[]> {
   const parent = new Map<string, string>();
   const find = (x: string): string => {
@@ -141,15 +143,28 @@ function parallelGroups(school: School): Map<string, string[]> {
     return r;
   };
   const lessons = new Map(school.lessons.map((l) => [l.id, l]));
+  const lessonsIn = new Map<string, Set<string>>();
   for (const rule of school.rules) {
     if (rule.type !== 'lessons.sameTime' || !rule.required || rule.disabled) continue;
-    const ids = (rule.on?.lessonIds ?? []).filter((id) => lessons.has(id));
-    const shape = (id: string): string => [...lessons.get(id)!.blocks].join(',') + (lessons.get(id)!.week ?? '');
-    if (ids.length < 2 || ids.some((id) => shape(id) !== shape(ids[0]!))) continue;
-    for (const id of ids) {
-      if (!parent.has(id)) parent.set(id, id);
-      parent.set(find(id), find(ids[0]!));
-    }
+    const ids = [...new Set(rule.on?.lessonIds ?? [])].filter((id) => lessons.has(id));
+    if (ids.length < 2) continue;
+    const blocks = ids.map((id) => targetBlocks(lessons.get(id)!, rule.on));
+    const shape = (i: number): string => blocks[i]!.map((b) => lessons.get(ids[i]!)!.blocks[b]).join(',') + (lessons.get(ids[i]!)!.week ?? '');
+    if (ids.some((_, i) => shape(i) !== shape(0))) continue;
+    blocks[0]!.forEach((_, k) => {
+      const nodes = ids.map((id, i) => `${id}#${blocks[i]![k]!}`);
+      for (const n of nodes)
+        if (!parent.has(n)) {
+          parent.set(n, n);
+          lessonsIn.set(n, new Set([n.slice(0, n.lastIndexOf('#'))]));
+        }
+      const roots = [...new Set(nodes.map(find))];
+      const joined = roots.flatMap((r) => [...lessonsIn.get(r)!]);
+      // Two blocks of one lesson can't run at the same time. Leave such a wish to the ordinary check.
+      if (new Set(joined).size < joined.length) return;
+      for (const r of roots) parent.set(r, roots[0]!);
+      lessonsIn.set(roots[0]!, new Set(joined));
+    });
   }
   const out = new Map<string, string[]>();
   for (const id of parent.keys()) {
@@ -217,29 +232,28 @@ export function compile(school: School): Compiled {
   const activityOf: number[][] = school.lessons.map((l) => l.blocks.map(() => -1));
   const lessonActivities: number[][] = school.lessons.map(() => []);
 
-  const add = (lessonIndexes: number[], blockIndex: number): void => {
+  const add = (blocks: { li: number; blockIndex: number }[]): void => {
     const index = activities.length;
     const res = new Set<number>();
     const activityWeeks = new Set<number>();
     let lockedStart = -1;
-    const own: Part[] = lessonIndexes.map((li) => {
+    const own: Part[] = blocks.map(({ li, blockIndex }) => {
       const l = school.lessons[li]!;
       const ws = weeks === 1 || l.week === undefined ? Array.from({ length: weeks }, (_, w) => w) : [l.week === 'A' ? 0 : 1];
-      const bases = [
-        ...l.teacherIds.map((t) => teacherBase.get(t)!),
-        ...l.audience.flatMap((a) => cohortsOf.get(a.groupId ? `${a.classId}/${a.groupId}` : a.classId) ?? []),
-      ];
+      const audience = l.audience.flatMap((a) => cohortsOf.get(a.groupId ? `${a.classId}/${a.groupId}` : a.classId) ?? []);
+      const students = [...new Set(ws.flatMap((w) => audience.map((b) => b * weeks + w)))];
       for (const w of ws) {
         activityWeeks.add(w);
-        for (const b of bases) res.add(b * weeks + w);
+        for (const t of l.teacherIds) res.add(teacherBase.get(t)! * weeks + w);
       }
+      for (const r of students) res.add(r);
       activityOf[li]![blockIndex] = index;
       lessonActivities[li]!.push(index);
       const lock = locked.get(`${l.id}#${blockIndex}`);
       if (lock !== undefined && lockedStart < 0) lockedStart = lock;
-      return { lesson: li, block: blockIndex, rooms: roomsFor(l, blockIndex).map((r) => roomBase.get(r)!) };
+      return { lesson: li, block: blockIndex, rooms: roomsFor(l, blockIndex).map((r) => roomBase.get(r)!), students };
     });
-    const length = school.lessons[lessonIndexes[0]!]!.blocks[blockIndex]!;
+    const length = school.lessons[blocks[0]!.li]!.blocks[blocks[0]!.blockIndex]!;
     const starts: number[] = [];
     for (let d = 0; d < days; d++)
       nextStart: for (let p = 0; p + length <= periods; p++) {
@@ -259,15 +273,18 @@ export function compile(school: School): Compiled {
   const inGroup = new Map<string, string>();
   for (const [root, ids] of parallel) for (const id of ids) inGroup.set(id, root);
   const done = new Set<string>();
-  school.lessons.forEach((l, li) => {
-    const root = inGroup.get(l.id);
-    if (root !== undefined) {
+  school.lessons.forEach((l, li) =>
+    l.blocks.forEach((_, blockIndex) => {
+      const root = inGroup.get(`${l.id}#${blockIndex}`);
+      if (root === undefined) return add([{ li, blockIndex }]);
       if (done.has(root)) return;
       done.add(root);
-      const members = parallel.get(root)!.map((id) => lessonIndex.get(id)!);
-      l.blocks.forEach((_, b) => add(members, b));
-    } else l.blocks.forEach((_, b) => add([li], b));
-  });
+      add(parallel.get(root)!.map((n) => {
+        const cut = n.lastIndexOf('#');
+        return { li: lessonIndex.get(n.slice(0, cut))!, blockIndex: Number(n.slice(cut + 1)) };
+      }));
+    }),
+  );
 
   applyRequiredRules(school, { days, periods, activities, activityOf });
   return { school, days, periods, slots, weeks, resources, blocked, activities, parts, activityOf, lessonActivities };
@@ -298,7 +315,7 @@ function applyRequiredRules(
 
   const required = school.rules.filter((r) => r.required && !r.disabled);
   const blocksOf = (rule: RuleInstance, li: number): number[] =>
-    c.activityOf[li]!.filter((_, b) => !rule.on?.blocks || rule.on.blocks.includes(b));
+    targetBlocks(school.lessons[li]!, rule.on).map((b) => c.activityOf[li]![b]!);
 
   for (const rule of required) {
     if (rule.type !== 'lesson.onlyAt' && rule.type !== 'lesson.between') continue;
@@ -329,11 +346,14 @@ function applyRequiredRules(
     } else if (rule.type === 'lessons.notOnSameDay' || rule.type === 'lessons.notAtSameTime') {
       const groups = targetLessons(school, rule).map((id) => blocksOf(rule, lessonIndex.get(id)!));
       const all = groups.flat();
-      const sameDay = rule.type === 'lessons.notOnSameDay';
-      if (sameDay && groups.length > new Set(all.flatMap((b) => [...daysOf(b)])).size) continue;
+      const days = rule.type === 'lessons.notOnSameDay' ? (resolveParams(getRule(rule.type)!, rule.params, school).days as number) : 0;
+      if (days) {
+        const possible = new Set(all.flatMap((b) => [...daysOf(b)]));
+        if (groups.length > possible.size || (groups.length - 1) * days > Math.max(...possible) - Math.min(...possible)) continue;
+      }
       if (all.length > 60) continue;
       groups.forEach((g, i) => {
-        for (const other of groups.slice(i + 1)) for (const x of g) for (const y of other) link(x, y, sameDay ? 1 : 0);
+        for (const other of groups.slice(i + 1)) for (const x of g) for (const y of other) link(x, y, days);
       });
     }
   }

@@ -107,6 +107,14 @@ export interface RuleTarget {
   subjectIds?: string[];
   /** Narrows lesson rules to some blocks of each lesson, by block index. */
   blocks?: number[];
+  /** The same for single lessons, by lesson id: `{ "math-8a": [1] }`. Wins over `blocks`. */
+  blocksOf?: Record<string, number[]>;
+}
+
+/** Block indexes of a lesson that a rule looks at. */
+export function targetBlocks(lesson: Lesson, on: RuleTarget | undefined): number[] {
+  const only = on?.blocksOf?.[lesson.id] ?? on?.blocks;
+  return lesson.blocks.map((_, b) => b).filter((b) => !only || only.includes(b));
 }
 
 export interface RuleInstance {

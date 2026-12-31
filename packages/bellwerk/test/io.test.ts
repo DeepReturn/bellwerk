@@ -88,6 +88,40 @@ describe('FET files', () => {
     while (!solver.run());
     expect(solver.solution()).toMatchObject({ unplaced: 0, required: 0 });
   });
+  it('reads rules about single blocks and whole years', () => {
+    const c = (name: string, inner: string): string => `<Constraint${name}><Weight_Percentage>100</Weight_Percentage>${inner}</Constraint${name}>`;
+    const id = (...ids: number[]): string => ids.map((i) => `<Activity_Id>${i}</Activity_Id>`).join('');
+    const pair = '<First_Activity_Id>4</First_Activity_Id><Second_Activity_Id>1</Second_Activity_Id>';
+    const slot = (day: string, hour: string): string => `<Selected_Time_Slot><Selected_Day>${day}</Selected_Day><Selected_Hour>${hour}</Selected_Hour></Selected_Time_Slot>`;
+    const everything = ['Mo', 'Tu'].flatMap((d) => ['08:00', '09:00', '10:00'].map((h) => slot(d, h))).join('');
+    const extra = [
+      c('ActivitiesSameStartingTime', id(2, 3)),
+      c('ActivitiesSameStartingDay', id(1, 4)),
+      c('TwoActivitiesConsecutive', pair),
+      c('TwoActivitiesGrouped', pair),
+      c('ActivityEndsStudentsDay', id(2)),
+      c('ActivitiesEndStudentsDay', '<Teacher></Teacher><Students></Students><Subject>PE</Subject><Activity_Tag></Activity_Tag>'),
+      c('MinDaysBetweenActivities', `${id(1, 4)}<MinDays>2</MinDays>`),
+      c('ActivitiesOccupyMaxTimeSlotsFromSelection', `${id(1, 3, 4)}${slot('Mo', '08:00')}<Max_Number_of_Occupied_Time_Slots>0</Max_Number_of_Occupied_Time_Slots>`),
+      c('ActivitiesMaxSimultaneousInSelectedTimeSlots', `${id(1, 2, 3)}${everything}<Max_Number_of_Simultaneous_Activities>2</Max_Number_of_Simultaneous_Activities>`),
+      c('StudentsSetMaxHoursDaily', '<Students>1</Students><Maximum_Hours_Daily>2</Maximum_Hours_Daily>'),
+      c('StudentsSetNotAvailableTimes', '<Students>1</Students><Not_Available_Time><Day>Tu</Day><Hour>08:00</Hour></Not_Available_Time>'),
+    ].join('');
+    const { school, notes } = importFet(FET.replace('<ConstraintSomethingNew>', `${extra}<ConstraintSomethingNew>`));
+    expect(schoolProblems(school)).toEqual([]);
+    expect(notes.map((n) => n.what)).toEqual(['SomethingNew']);
+    const rule = (type: string) => school.rules.filter((r) => r.type === type).map((r) => [r.on, r.params]);
+    expect(rule('lessons.sameTime')).toContainEqual([{ lessonIds: ['l1', 'l3'], blocksOf: { l1: [1] } }, {}]);
+    expect(rule('lessons.sameDay')).toEqual([[{ lessonIds: ['l1', 'l4'], blocksOf: { l1: [0] } }, {}]]);
+    expect(rule('lessons.backToBack')).toEqual([[{ lessonIds: ['l4', 'l1'], blocksOf: { l1: [0] } }, {}]]);
+    expect(rule('lessons.adjacent')).toHaveLength(1);
+    expect(rule('lesson.endsDay')).toEqual([[{ lessonIds: ['l1'], blocks: [1] }, {}], [{ lessonIds: ['l3', 'l4'] }, {}]]);
+    expect(rule('lessons.notOnSameDay')).toEqual([[{ lessonIds: ['l1', 'l4'], blocksOf: { l1: [0] } }, { days: 2 }]]);
+    expect(rule('lessons.maxAtTimes')).toEqual([[{ lessonIds: ['l1', 'l3', 'l4'], blocksOf: { l1: [0] } }, { max: 0, slots: [[0, 0]] }]]);
+    expect(rule('lessons.maxAtOnce')).toEqual([[{ lessonIds: ['l1', 'l3'] }, { max: 2 }]]);
+    expect(rule('class.maxPerDay')).toEqual([[{ classIds: school.classes.map((x) => x.id) }, { max: 2 }]]);
+    expect(school.classes.map((x) => x.blocked)).toEqual([[[1, 0]], [[1, 0]]]);
+  });
   it('refuses other files', () => {
     expect(() => importFet('<html></html>')).toThrow(/not a FET file/);
     expect(() => importFet('<fet><a></fet>')).toThrow(/Broken XML/);

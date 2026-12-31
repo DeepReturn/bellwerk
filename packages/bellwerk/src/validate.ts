@@ -98,7 +98,12 @@ export function schoolProblems(data: unknown): string[] {
     placed.add(key);
     if (p.roomId !== undefined && !rooms.has(p.roomId)) out.push(`the plan uses the unknown room "${p.roomId}"`);
   }
-  for (const r of s.rules) if (typeof r.type !== 'string') out.push(`rule "${r.id}" has no type`);
+  for (const r of s.rules) {
+    if (typeof r.type !== 'string') out.push(`rule "${r.id}" has no type`);
+    const only = isObj(r.on) ? r.on.blocksOf : undefined;
+    if (only !== undefined && (!isObj(only) || !Object.values(only).every((b) => Array.isArray(b) && b.every((n) => Number.isInteger(n)))))
+      out.push(`rule "${r.id}" has a broken "blocksOf"`);
+  }
   for (const a of s.absences ?? [])
     if (!ISO_DATE.test(a.from) || !ISO_DATE.test(a.to)) out.push(`absence "${a.id}" has a broken date`);
   for (const c of s.covers ?? []) {

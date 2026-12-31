@@ -1,5 +1,8 @@
 import { lessonRule, type LessonRule } from './types.js';
 
+/** Scratch space for rules that count by time, so that checking large groups of lessons stays fast. Each rule clears what it uses. */
+const tally: number[] = [];
+
 export const lessonRules: LessonRule<any>[] = [
   lessonRule({
     type: 'lesson.spread',
@@ -77,6 +80,22 @@ export const lessonRules: LessonRule<any>[] = [
     },
   }),
   lessonRule({
+    type: 'lesson.endsDay',
+    scope: 'lesson',
+    watchesStudents: true,
+    params: {},
+    check(view, _params, report) {
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) {
+        const after = view.placed(i) ? view.periodsAfter(i) : 0;
+        if (after <= 0) continue;
+        bad += 1 + (after - 1) * 0.1;
+        report?.([view.at(i)], 1 + (after - 1) * 0.1);
+      }
+      return bad;
+    },
+  }),
+  lessonRule({
     type: 'lessons.sameTime',
     scope: 'lessons',
     required: true,
@@ -122,16 +141,19 @@ export const lessonRules: LessonRule<any>[] = [
   lessonRule({
     type: 'lessons.notOnSameDay',
     scope: 'lessons',
-    params: {},
-    check(view, _params, report) {
+    params: { days: { kind: 'number', default: 1, min: 1, max: 6 } },
+    check(view, { days }, report) {
       let bad = 0;
       for (let i = 0; i < view.size; i++) {
         if (!view.placed(i)) continue;
-        for (let j = i + 1; j < view.size; j++)
-          if (view.placed(j) && view.lesson(j) !== view.lesson(i) && view.day(i) === view.day(j)) {
-            bad++;
-            report?.([view.at(i), view.at(j)]);
+        for (let j = i + 1; j < view.size; j++) {
+          if (!view.placed(j) || view.lesson(j) === view.lesson(i)) continue;
+          const missing = days - Math.abs(view.day(i) - view.day(j));
+          if (missing > 0) {
+            bad += missing;
+            report?.([view.at(i), view.at(j)], missing);
           }
+        }
       }
       return bad;
     },
@@ -155,6 +177,102 @@ export const lessonRules: LessonRule<any>[] = [
         }
       }
       return bad;
+    },
+  }),
+  lessonRule({
+    type: 'lessons.adjacent',
+    scope: 'lessons',
+    params: {},
+    check(view, _params, report) {
+      // Block 1 of all lessons in one unbroken row, block 2 in another, and so on.
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i)) continue;
+        let known = false;
+        for (let j = 0; j < i; j++) if (view.block(j) === view.block(i) && view.placed(j)) known = true;
+        if (known) continue;
+        let from = view.period(i);
+        let to = from + view.length(i);
+        let sum = view.length(i);
+        for (let j = i + 1; j < view.size; j++) {
+          if (!view.placed(j) || view.block(j) !== view.block(i)) continue;
+          if (view.day(j) !== view.day(i)) {
+            bad += 2;
+            report?.([view.at(i), view.at(j)], 2);
+            continue;
+          }
+          from = Math.min(from, view.period(j));
+          to = Math.max(to, view.period(j) + view.length(j));
+          sum += view.length(j);
+        }
+        // A whole day apart is worse than a gap, so that the planner gets there step by step.
+        const gap = Math.min(1.5, Math.max(0, to - from - sum) * 0.5);
+        if (gap) {
+          bad += gap;
+          report?.([[view.day(i), from], [view.day(i), to - 1]], gap);
+        }
+      }
+      return bad;
+    },
+  }),
+  lessonRule({
+    type: 'lessons.sameDay',
+    scope: 'lessons',
+    params: {},
+    check(view, _params, report) {
+      // Compares block 1 with block 1, block 2 with block 2, and so on.
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i)) continue;
+        for (let j = i + 1; j < view.size; j++) {
+          if (!view.placed(j) || view.block(j) !== view.block(i) || view.lesson(j) === view.lesson(i)) continue;
+          if (view.day(i) !== view.day(j)) {
+            bad++;
+            report?.([view.at(i), view.at(j)]);
+          }
+          break;
+        }
+      }
+      return bad;
+    },
+  }),
+  lessonRule({
+    type: 'lessons.maxAtOnce',
+    scope: 'lessons',
+    params: { max: { kind: 'number', default: 1, min: 1, max: 50 } },
+    check(view, { max }, report) {
+      let bad = 0;
+      for (let i = 0; i < view.size; i++) if (view.placed(i)) for (let k = 0; k < view.length(i); k++) tally[view.slot(i) + k] = 0;
+      for (let i = 0; i < view.size; i++) {
+        if (!view.placed(i)) continue;
+        for (let k = 0; k < view.length(i); k++) {
+          const n = (tally[view.slot(i) + k] = tally[view.slot(i) + k]! + 1);
+          if (n > max) {
+            bad++;
+            report?.([[view.day(i), view.period(i) + k]]);
+          }
+        }
+      }
+      return bad;
+    },
+  }),
+  lessonRule({
+    type: 'lessons.maxAtTimes',
+    scope: 'lessons',
+    params: { max: { kind: 'number', default: 1, min: 0, max: 60 }, slots: { kind: 'slots', default: [] } },
+    check(view, { max, slots }, report) {
+      let used = 0;
+      for (const [d, p] of slots) tally[d * view.periods + p] = 0;
+      for (let i = 0; i < view.size; i++) if (view.placed(i)) for (let k = 0; k < view.length(i); k++) tally[view.slot(i) + k] = 1;
+      for (const slot of slots) {
+        const at = slot[0] * view.periods + slot[1];
+        if (!tally[at]) continue;
+        // Counts once even if a time is listed twice.
+        tally[at] = 0;
+        used++;
+        if (used > max) report?.([slot]);
+      }
+      return Math.max(0, used - max);
     },
   }),
 ];
