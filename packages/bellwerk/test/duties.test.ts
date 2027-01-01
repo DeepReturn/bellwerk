@@ -88,6 +88,7 @@ describe('break duty', () => {
     expect(exportIcs(s, { teacherId: 't2', now }).match(/SUMMARY:Yard/g)).toHaveLength(1);
     expect(exportIcs(s, { teacherId: 't1', now })).toMatch(/DTSTART:20270111T024500\r\nDTEND:20270111T030000\r\nSUMMARY:Yard/);
     expect(exportIcs(s, { teacherId: 't1', now })).not.toContain('20270104T024500');
+    expect(exportIcs({ ...s, holidays: [{ name: 'Day off', from: '2027-01-11', to: '2027-01-11' }] }, { teacherId: 't1', now })).not.toContain('SUMMARY:Yard');
     for (const messages of Object.values(locales)) {
       expect(exportDutiesHtml(s, { messages })).toContain('02:45–03:00');
       expect(exportHtml(s, { messages })).toContain(messages.words.duties);

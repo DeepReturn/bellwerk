@@ -23,6 +23,7 @@ const TEXTS = {
   lessons: ['note'],
   absences: ['reason'],
   covers: ['note'],
+  holidays: ['name!'],
 } as const;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -40,7 +41,7 @@ export function schoolProblems(data: unknown): string[] {
     if (!Array.isArray(list)) out.push(`"${key}" is not a list`);
     else if (list.some((x) => !isObj(x))) out.push(`"${key}" contains something that is not an object`);
   }
-  for (const key of ['absences', 'covers', 'dutyPosts', 'duties', 'dutyCovers']) {
+  for (const key of ['absences', 'covers', 'dutyPosts', 'duties', 'dutyCovers', 'holidays']) {
     const list = data[key];
     if (list !== undefined && (!Array.isArray(list) || list.some((x) => !isObj(x)))) out.push(`"${key}" is not a list of objects`);
   }
@@ -142,6 +143,7 @@ export function schoolProblems(data: unknown): string[] {
     if (!lessons.has(c.lessonId)) out.push(`a substitution uses the unknown lesson "${c.lessonId}"`);
     if (c.teacherId !== undefined && !teachers.has(c.teacherId)) out.push(`a substitution uses the unknown teacher "${c.teacherId}"`);
   }
+  for (const h of s.holidays ?? []) if (!ISO_DATE.test(h.from) || !ISO_DATE.test(h.to)) out.push(`the holiday "${h.name}" has a broken date`);
   const posts = new Set<string>();
   for (const p of s.dutyPosts ?? []) {
     if (typeof p.id !== 'string' || posts.has(p.id)) out.push(`the duty post "${String(p.id)}" has no id of its own`);

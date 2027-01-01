@@ -90,9 +90,32 @@ await Promise.all([
     await page.getByRole('button', { name: 'Fill in proposals' }).click();
     assert.equal(await page.locator('.chip.bad', { hasText: 'Open' }).count(), 0);
     if (shots) { await page.getByRole('button', { name: 'Change' }).first().click(); await page.screenshot({ path: `${shots}/substitutions.png` }); }
+    // The day before the absence, whenever this test runs. Planning again must ask first.
+    await page.evaluate(() => { Date.prototype.toLocaleDateString = () => '2027-01-04'; window.confirm = (m) => { window.asked = m; return false; }; });
+    await page.getByRole('button', { name: 'Plan timetable' }).click();
+    assert.match(await page.evaluate(() => window.asked), /substitutions are entered/);
     const [popup] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('button', { name: 'Print list' }).click()]);
     await popup.waitForLoadState();
     assert.match(await popup.locator('body').innerText(), /Beat Keller/);
+  }),
+  test('enters holidays, which have no substitutions', async (page) => {
+    await planDemo(page);
+    await nav(page, 'Files');
+    const form = page.locator('.add-form');
+    await form.getByLabel('Name').fill('Ski week');
+    await form.getByLabel('From').fill('2027-02-08');
+    await form.getByLabel('To').fill('2027-02-12');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await page.getByText('2027-02-08 – 2027-02-12').waitFor();
+    if (shots) await page.screenshot({ path: `${shots}/holidays.png`, fullPage: true });
+    await nav(page, 'Substitutions');
+    await page.getByLabel('Date', { exact: true }).fill('2027-02-12');
+    await page.getByText('No school on this day.').waitFor();
+    await nav(page, 'Files');
+    await page.getByRole('button', { name: 'Remove Ski week' }).click();
+    await nav(page, 'Substitutions');
+    await page.getByLabel('Date', { exact: true }).fill('2027-02-12');
+    await page.getByRole('button', { name: 'Add absence' }).waitFor();
   }),
   test('shares out break duties, replaces an absent teacher and sets targets', async (page) => {
     await planDemo(page);
@@ -208,6 +231,20 @@ await Promise.all([
     assert.equal(await markers.count(), 0);
     await page.getByRole('tab', { name: 'Teachers' }).click();
     assert.deepEqual(await markers.locator('li').allTextContents(), ['Break duty: Office']);
+  }),
+  test('copies blocked times to all classes and undoes it', async (page) => {
+    await page.getByRole('button', { name: 'Open the example school' }).click();
+    await nav(page, 'School');
+    await page.locator('.side .list').getByRole('button', { name: 'Classes' }).click();
+    const row = (i) => page.locator('.rows > li').nth(i);
+    await row(0).getByRole('button', { name: 'Details' }).click();
+    await row(0).getByRole('button', { name: 'Wednesday 6, free' }).click();
+    await row(0).getByRole('button', { name: 'Block these times for all classes too' }).click();
+    await row(1).getByRole('button', { name: 'Details' }).click();
+    await row(1).getByRole('button', { name: 'Wednesday 6, blocked' }).waitFor();
+    if (shots) await page.screenshot({ path: `${shots}/blocked.png` });
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await row(1).getByRole('button', { name: 'Wednesday 6, free' }).waitFor();
   }),
   test('builds a small school by hand', async (page) => {
     await page.getByRole('button', { name: 'Start empty' }).click();

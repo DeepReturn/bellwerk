@@ -83,4 +83,14 @@ describe('substitutions', () => {
     expect(lessonsOn(s, MONDAY)).toEqual([]);
     expect(lessonsOn(s, '2027-01-11')).toHaveLength(1);
   });
+
+  it('has no lessons on holidays and keeps A and B weeks in step', () => {
+    const s = school();
+    s.weekAStart = MONDAY;
+    s.absences = [{ id: 'a', kind: 'teacher', refId: 't1', from: MONDAY, to: '2027-01-25' }];
+    s.holidays = [{ name: 'Ski week', from: '2027-01-11', to: '2027-01-18' }];
+    expect(['2027-01-11', '2027-01-18'].flatMap((d) => [...lessonsOn(s, d), ...openLessons(s, d), ...proposeCovers(s, d)])).toEqual([]);
+    for (const d of [MONDAY, '2027-01-25']) expect(openLessons(s, d).length).toBeGreaterThan(0);
+    expect(weekOf(s, '2027-01-25')).toBe('B');
+  });
 });

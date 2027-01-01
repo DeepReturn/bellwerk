@@ -1,6 +1,6 @@
 {
   "name": "bellwerk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Open source school timetabling: automatic planning, substitutions, and import from FET and Untis. Library and command line tool.",
   "license": "MIT",
   "author": "Luca Kern",

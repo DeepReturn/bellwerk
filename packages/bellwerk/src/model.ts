@@ -198,6 +198,13 @@ export interface DutyCover {
   teacherId: string;
 }
 
+/** Days without school. ISO dates, both inclusive. */
+export interface Holiday {
+  name: string;
+  from: string;
+  to: string;
+}
+
 export interface School {
   format: 'bellwerk';
   version: 1;
@@ -221,6 +228,7 @@ export interface School {
   /** First and last day of the term, used by the calendar export. */
   termStart?: string;
   termEnd?: string;
+  holidays?: Holiday[];
 }
 
 export function emptySchool(name = 'New school', weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']): School {
