@@ -6,6 +6,7 @@
 - Five new rules: last lesson of the day, side by side, on the same day, at most so many at the same time, and at most so many at certain times.
 - Three new rules for teachers: free periods per day, working days at least, and afternoons at most. The FET import reads them too.
 - The French and Italian texts were read through again, and about thirty of them are clearer.
+- A teacher's break duties show up in the timetable view. Thank you, [@itshussainsprojects](https://github.com/itshussainsprojects)!
 - The example school, a new school and the days of an Untis import come in the chosen language.
 - "On different days" can ask for more than one day in between, and "One after the other" follows the order in which the lessons were picked.
 - Rules about several lessons can look at single blocks of a lesson (`blocksOf` in the file format).
