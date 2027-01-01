@@ -28,6 +28,8 @@
 - Fixed: a plan is never called perfect when parallel lessons share a class or a teacher, and the check finds lessons that run over a break.
 - Fixed: moving a lesson takes the right block of parallel lessons along. Before, the saved file could be refused.
 - Fixed: days that don't exist, such as 31 February, and blocked times of groups outside the week are refused. The printed duty plan shows everyone assigned, and blocked times are no gaps in the staff list.
+- An absence over several days can start in the middle of the first day and end in the middle of the last one. Removing an absence takes back what was decided for it, and a school with A and B weeks is asked for the date of an A week.
+- The lesson table reads "Week A" too, and says so when a week is neither A nor B.
 - Errors in a broken file are shown in the reader's language, and a double lesson can be moved down by one period with the mouse.
 - Fixed: the GPU001 export keeps period 0 and the real weekdays.
 

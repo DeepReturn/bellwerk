@@ -23,6 +23,12 @@ export function CoverPage({ school }: { school: School }) {
   };
   const periods = (o: OpenLesson): string => { const a = school.periods[o.placement.period]!.name; return o.length > 1 ? `${a}–${school.periods[o.placement.period + o.length - 1]!.name}` : a; };
 
+  /** Periods stand next to the day they count for. */
+  const spanOf = (a: Absence): string => {
+    const [first, last] = [a.firstPeriod, a.lastPeriod].map((p) => (p === undefined ? '' : (school.periods[p]?.name ?? '')));
+    if (a.from === a.to) return !first && !last ? t.wholeDay : `${first || school.periods[0]!.name}–${last || school.periods.at(-1)!.name}`;
+    return `${a.from}${first && ` (${t.firstPeriod} ${first})`} – ${a.to}${last && ` (${t.lastPeriod} ${last})`}`;
+  };
   return (
     <div className="narrow-page">
       <div className="row head">
@@ -42,7 +48,7 @@ export function CoverPage({ school }: { school: School }) {
             {absences.map((a) => (
               <li key={a.id}><div className="line">
                 <b className="cell-subject">{nameOf(a.kind, a.refId)}</b>
-                <span className="muted grow">{a.from === a.to ? '' : `${a.from} – ${a.to} · `}{a.firstPeriod === undefined && a.lastPeriod === undefined ? t.wholeDay : `${school.periods[a.firstPeriod ?? 0]?.name}–${school.periods[a.lastPeriod ?? school.periods.length - 1]?.name}`}{a.reason ? ` · ${a.reason}` : ''}</span>
+                <span className="muted grow">{spanOf(a)}{a.reason ? ` · ${a.reason}` : ''}</span>
                 <button className="quiet" aria-label={`${t.remove} ${nameOf(a.kind, a.refId)}`} onClick={() => update((s) => withoutAbsence(s, a))}>×</button>
               </div></li>
             ))}

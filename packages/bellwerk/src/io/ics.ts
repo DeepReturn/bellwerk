@@ -1,7 +1,7 @@
 import { addDays, dayIndexOf } from '../dates.js';
 import { audienceLabel, type School } from '../model.js';
 import { openDuties } from '../duties.js';
-import { coversOf, lessonsOn } from '../substitute.js';
+import { coversOf, isAway, lessonsOn } from '../substitute.js';
 
 export interface CalendarOptions {
   teacherId?: string;
@@ -49,10 +49,7 @@ export function exportIcs(school: School, options: CalendarOptions): string {
     for (const { lesson, placement, length } of lessonsOn(school, date)) {
       const covers = coversOf(school, date, lesson.id, placement.block);
       if (covers.some((c) => c.kind === 'cancel')) continue;
-      const away = (kind: string, id: string): boolean =>
-        (school.absences ?? []).some(
-          (a) => a.kind === kind && a.refId === id && a.from <= date && date <= a.to && (a.firstPeriod ?? 0) < placement.period + length && placement.period <= (a.lastPeriod ?? Infinity),
-        );
+      const away = (kind: 'teacher' | 'class', id: string): boolean => isAway(school, kind, id, date, placement.period, length);
       const present = lesson.teacherIds
         .map((t) => covers.find((c) => c.kind === 'substitute' && c.absentTeacherId === t)?.teacherId ?? t)
         .filter((t) => !away('teacher', t));
