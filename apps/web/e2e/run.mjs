@@ -94,6 +94,25 @@ await Promise.all([
     await popup.waitForLoadState();
     assert.match(await popup.locator('body').innerText(), /Beat Keller/);
   }),
+  test('enters holidays, which have no substitutions', async (page) => {
+    await planDemo(page);
+    await nav(page, 'Files');
+    const form = page.locator('.add-form');
+    await form.getByLabel('Name').fill('Ski week');
+    await form.getByLabel('From').fill('2027-02-08');
+    await form.getByLabel('To').fill('2027-02-12');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await page.getByText('2027-02-08 – 2027-02-12').waitFor();
+    if (shots) await page.screenshot({ path: `${shots}/holidays.png`, fullPage: true });
+    await nav(page, 'Substitutions');
+    await page.getByLabel('Date', { exact: true }).fill('2027-02-12');
+    await page.getByText('No school on this day.').waitFor();
+    await nav(page, 'Files');
+    await page.getByRole('button', { name: 'Remove Ski week' }).click();
+    await nav(page, 'Substitutions');
+    await page.getByLabel('Date', { exact: true }).fill('2027-02-12');
+    await page.getByRole('button', { name: 'Add absence' }).waitFor();
+  }),
   test('shares out break duties, replaces an absent teacher and sets targets', async (page) => {
     await planDemo(page);
     await nav(page, 'Break duty');

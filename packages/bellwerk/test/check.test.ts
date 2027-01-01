@@ -124,6 +124,7 @@ describe('files from others', () => {
       (s: any) => (s.periods[0].name = { a: 1 }), (s: any) => delete s.days[0].name, (s: any) => (s.periods[0].start = 8),
       (s: any) => (s.subjects[0].name = ['x']), (s: any) => (s.subjects[0].color = {}), (s: any) => (s.teachers[0].short = {}),
       (s: any) => (s.classes.find((c: any) => c.groups).groups[0].name = {}), (s: any) => (s.termStart = {}),
+      (s: any) => (s.holidays = {}), (s: any) => (s.holidays = [{ from: '2027-01-04', to: '2027-01-04' }]), (s: any) => (s.holidays = [{ name: 'x', from: '2027-01-04' }]),
       (s: any) => (s.rules[0].on = { classIds: 7 }), (s: any) => (s.absences = [{ id: 'a', kind: 7, refId: 'x', from: '2027-01-04', to: '2027-01-04' }]),
     ]) expect(problemsAfter(change)).not.toEqual([]);
   });

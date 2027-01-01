@@ -31,4 +31,5 @@ A school is one JSON file in UTF-8. The types with all optional fields are in [`
 - **`plan`** holds the result. The planner never moves an entry with `"locked": true`.
 - **`dutyPosts`** are places that need someone during a break: `{ "id": "yard", "name": "School yard", "after": 1, "people": 2 }` is the break after the second period. `duties` says who does it on which day, and `dutyCovers` who takes over on a date.
 - **Teachers** can have a `target`, the periods a week they are employed for, and `maxDuties`.
+- **`holidays`** are days without school: `{ "name": "Ski week", "from": "2027-02-08", "to": "2027-02-12" }`. Both dates are included. There are no lessons, substitutions or duties on these days, also in exported calendars. A and B weeks keep alternating through them.
 - **`absences` and `covers`** hold sick calls and what happens to the lessons on that date.

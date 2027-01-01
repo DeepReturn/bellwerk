@@ -191,6 +191,9 @@ describe('exports', () => {
     expect(events({ teacherId: 't3' })).toEqual(['20270111T010000']);
     expect(events({ classId: 'a' })).toEqual(['20270104T010000', '20270105T010000', '20270111T010000']);
     expect(exportIcs(school, { classId: 'a' })).toContain('DTEND:20270104T024500');
+    school.holidays = [{ name: 'Ski week', from: '2027-01-11', to: '2027-01-12' }];
+    expect(events({ teacherId: 't3' })).toEqual([]);
+    expect(events({ classId: 'a' })).toEqual(['20270104T010000', '20270105T010000']);
     delete school.termEnd;
     expect(() => exportIcs(school, { classId: 'a' })).toThrow(/term/);
   });
