@@ -132,7 +132,7 @@ export const PHONE_SCRIPT = `
   /** Today, or the next day with lessons once today's are over. */
   function startDate() {
     var s = today(), n = new Date(), clock = ('0' + n.getHours()).slice(-2) + ':' + ('0' + n.getMinutes()).slice(-2);
-    var over = items(s).every(function (x) { var end = x.duty ? '' : time(x.period + x.length - 1, 'end'); return end && end.length === 5 ? end <= clock : !!x.duty; });
+    var over = items(s).every(function (x) { var end = x.duty ? time(Math.floor(x.at) + 1, 'start') || time(Math.floor(x.at), 'end') : time(x.period + x.length - 1, 'end'); return end.length === 5 ? end <= clock : !!x.duty; });
     var first = over ? add(s, 1) : s;
     if (d.termStart && first < d.termStart) first = d.termStart;
     for (var i = 0; i < 70; i++) if (items(add(first, i)).length) return add(first, i);
