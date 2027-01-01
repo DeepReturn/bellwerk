@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkPlan, decodeText, demoSchool, formatBlocks, exportCoversHtml, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, lessonTemplate,
+  checkPlan, decodeText, demoSchool, formatBlocks, exportCoversHtml, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, lessonTemplate, locales,
   parseBlocks, parseCsv, planCsv, schoolProblems, Solver, type School,
 } from '../src/index.js';
 import { at, tiny } from './helpers.js';
@@ -21,6 +21,29 @@ describe('lesson tables', () => {
     expect(school.lessons[0]).toMatchObject({ blocks: [2, 1, 1], roomIds: ['r-r101'] });
     expect(school.classes[0]!.groups!.map((g) => g.name)).toEqual(['French', 'Latin']);
     expect(school.lessons[3]).toMatchObject({ week: 'A', audience: [{ classId: 'c-7a' }, { classId: 'c-7b' }] });
+  });
+  it('writes and reads the template in every language', () => {
+    for (const m of Object.values(locales)) {
+      const { school, notes } = importLessonCsv(lessonTemplate(m), undefined, m);
+      expect(notes).toEqual([]);
+      expect(schoolProblems(school)).toEqual([]);
+      expect(school.subjects.map((s) => s.name)).toEqual(['mathematics', 'french', 'latin', 'choir'].map((s) => m.demo.subjects[s]));
+      expect(school.classes[0]!.groups).toHaveLength(2);
+      expect(school.teachers).toHaveLength(4);
+      expect(school.lessons[0]).toMatchObject({ blocks: [2, 1, 1], roomIds: ['r-r101'] });
+      expect(school.lessons[3]).toMatchObject({ week: 'A', roomIds: [school.rooms[1]!.id] });
+    }
+    expect(lessonTemplate().split('\r\n')[0]).toBe('class;group;subject;teacher;periods;room;week');
+  });
+  it('speaks the language of the user', () => {
+    const de = locales.de!;
+    expect(importLessonCsv('Klasse;Fach;Lehrperson;Lektionen\n1a;Sport;Müller;viele\n', undefined, de).notes[0]!.what).toBe('Zeile 2: Fach oder Anzahl Lektionen fehlt');
+    expect(() => importLessonCsv('Klasse;Fach\n1;2', undefined, de)).toThrow('In der Tabelle fehlen diese Spalten: Lehrperson, Lektionen');
+    expect(() => importUntis([], de)).toThrow('Es braucht GPU002.TXT');
+    expect(importUntis([{ name: 'GPU002.TXT', text: '7,0,,,"7a","AB","MA","R1"' }], de).notes[0]!.what).toBe('Unterricht 7 ohne Lektionen');
+    expect(() => importFet('<x></x>', de)).toThrow('Das ist keine FET-Datei');
+    expect(planCsv(tiny([{}]), de)).toBe('Tag;Lektion;Klasse;Fach;Lehrperson;Zimmer;Woche\r\n');
+    expect(planCsv(tiny([{}]))).toBe('day;period;class;subject;teacher;room;week\r\n');
   });
   it('reads German headings and reports rows it can’t use', () => {
     const { school, notes } = importLessonCsv('Klasse;Fach;Lehrperson;Lektionen\n1a;Mathe;Müller;3\n1a;Sport;Müller;viele\n');
@@ -83,6 +106,20 @@ describe('FET files', () => {
     expect(school.plan).toEqual([{ lessonId: 'l1', block: 0, day: 1, period: 2, locked: true }]);
     expect(school.rules.map((r) => [r.type, !!r.required])).toEqual([['lesson.spread', false], ['teacher.maxGaps', true], ['lessons.sameTime', true]]);
     expect(notes).toEqual([{ level: 'skipped', what: 'SomethingNew', count: 1 }]);
+  });
+  it('knows the weekdays by name, keeps the rooms of a finished plan and puts home rooms last', () => {
+    const room = (name: string, inner: string, r: string): string => `<Constraint${name}><Weight_Percentage>100</Weight_Percentage>${inner}<Room>${r}</Room></Constraint${name}>`;
+    const extra = room('StudentsSetHomeRoom', '<Students>1a boys</Students>', 'R1') + room('SubjectPreferredRoom', '<Subject>PE</Subject>', 'Gym') + room('ActivityPreferredRoom', '<Activity_Id>1</Activity_Id>', 'R1');
+    const days = (x: string): number[] => importFet(x).school.days.map((d) => d.weekday!);
+    const { school } = importFet(FET.replace('<Space_Constraints_List>', `<Space_Constraints_List>${extra}`));
+    expect(school.plan[0]).toMatchObject({ lessonId: 'l1', roomId: 'r-r1' });
+    expect(school.lessons[1]!.roomIds).toEqual(['r-gym']);
+    expect(days(FET.replaceAll('>Mo<', '>Sunday<').replaceAll('>Tu<', '>Thu<'))).toEqual([7, 4]);
+    expect(days(FET.replaceAll('>Mo<', '>Do.<').replaceAll('>Tu<', '>Freitag<'))).toEqual([4, 5]);
+    // A subject called "   " is not the same as any subject.
+    const spaces = FET.replaceAll('>PE<', '>   <').replace('<ConstraintSomethingNew>', '<ConstraintActivitiesPreferredTimeSlots><Weight_Percentage>100</Weight_Percentage><Subject>   </Subject><Preferred_Time_Slot><Preferred_Day>Mo</Preferred_Day><Preferred_Hour>10:00</Preferred_Hour></Preferred_Time_Slot></ConstraintActivitiesPreferredTimeSlots><ConstraintSomethingNew>');
+    expect(importFet(spaces).school.rules.filter((r) => r.type === 'lesson.onlyAt').map((r) => r.on)).toEqual([{ lessonIds: ['l3', 'l4'] }]);
+    expect(days(FET.replaceAll('>Mo<', '>Day 1<').replaceAll('>Tu<', '>Day 2<'))).toEqual([1, 2]);
   });
   it('gives a school that can be planned', () => {
     const { school } = importFet(FET);
@@ -167,6 +204,11 @@ describe('Untis files', () => {
   });
   it('writes a timetable that it can read back', () => {
     const { school } = importUntis([{ name: 'GPU001.TXT', text: gpu001 }]);
+    const early = tiny([{}]);
+    early.periods = early.periods.map((p, i) => ({ ...p, name: String(i) }));
+    early.days = early.days.filter((d) => d.weekday !== 3);
+    early.plan = [at('l1', 2, 0)];
+    expect(exportGpu001(early)).toMatch(/,4,0\r\n$/);
     const again = importUntis([{ name: 'GPU001.TXT', text: exportGpu001(school) }]).school;
     expect(exportGpu001(again)).toBe(exportGpu001(school));
     expect(again.plan).toHaveLength(school.plan.length);

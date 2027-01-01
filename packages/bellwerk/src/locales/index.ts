@@ -36,6 +36,7 @@ export function lessonLabel(school: School, lessonId: string): string {
 export function describeFinding(school: School, f: Finding, m: Messages = en): string {
   const nameOf = (id: string): string =>
     [...school.teachers, ...school.classes, ...school.rooms].find((x) => x.id === id)?.name ?? id;
+  const lessonList = (ids: string[]): string => ids.map((l) => lessonLabel(school, l)).join(', ');
   switch (f.code) {
     case 'noStart':
       return fillIn(m.findings.noStart, { lesson: lessonLabel(school, f.lessonId) });
@@ -50,6 +51,13 @@ export function describeFinding(school: School, f: Finding, m: Messages = en): s
     case 'dailyLimit':
       return fillIn(m.findings.dailyLimit, { ...f, name: nameOf(f.id) });
     case 'parallelClash':
-      return fillIn(m.findings.parallelClash, { name: nameOf(f.id), lessons: f.lessonIds.map((l) => lessonLabel(school, l)).join(', ') });
+      return fillIn(m.findings.parallelClash, { name: nameOf(f.id), lessons: lessonList(f.lessonIds) });
+    case 'noTime':
+      return fillIn(m.findings.noTime, { lessons: lessonList(f.lessonIds) });
+    case 'timesOverloaded':
+      return fillIn(m.findings.timesOverloaded, { ...f, name: nameOf(f.id), lessons: lessonList(f.lessonIds) });
+    case 'weekOverloaded':
+    case 'weekMinimum':
+      return fillIn(m.findings[f.code], { ...f, name: nameOf(f.id) });
   }
 }

@@ -1,6 +1,6 @@
 import { compareScore, type Progress, type School, type Solution } from 'bellwerk';
 import { useEffect, useRef, useState } from 'react';
-import { update } from './store';
+import { currentSchool, update } from './store';
 import PlannerWorker from './worker?worker&inline';
 import type { FromWorker, ToWorker } from './worker';
 
@@ -16,20 +16,29 @@ export interface Planner {
 }
 
 /** Runs the planner in workers, so the page stays responsive. */
-export function usePlanner(): Planner {
+export function usePlanner(current: School | undefined): Planner {
   const workers = useRef<Worker[]>([]);
+  const planned = useRef<School>(undefined);
   const [progress, setProgress] = useState<Progress>();
   const end = (): void => {
     workers.current.forEach((w) => w.terminate());
     workers.current = [];
+    planned.current = undefined;
   };
   const send = (message: ToWorker): void => workers.current.forEach((w) => w.postMessage(message));
   useEffect(() => end, []);
+  // After an undo the plan would belong to another school.
+  useEffect(() => {
+    if (!planned.current || planned.current === current) return;
+    end();
+    setProgress(undefined);
+  }, [current]);
 
   return {
     progress,
     start(school, keepPlan) {
       end();
+      planned.current = school;
       setProgress({ phase: 'fill', moves: 0, progress: 0, unplaced: 0, required: 0, wishes: 0 });
       const latest: (Progress | undefined)[] = [];
       const solutions: Solution[] = [];
@@ -38,7 +47,7 @@ export function usePlanner(): Planner {
         end();
         setProgress(undefined);
         const [best] = solutions.sort(compareScore);
-        if (best) update((s) => ({ ...s, plan: best.plan }));
+        if (best && currentSchool() === school) update((s) => ({ ...s, plan: best.plan }));
       };
       const seed = Math.floor(Math.random() * 1e9);
       workers.current = Array.from({ length: running }, (_, i) => {

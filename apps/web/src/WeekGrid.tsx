@@ -37,7 +37,7 @@ export function WeekGrid({ school, value, onChange, label, positive }: Props) {
                   aria-label={`${d.name} ${p.name}, ${has(di, pi) !== !!positive ? t.blocked : t.free}`}
                   onPointerDown={(e) => { e.currentTarget.releasePointerCapture(e.pointerId); paint.current = !has(di, pi); set(di, pi, paint.current); }}
                   onPointerEnter={() => paint.current !== undefined && set(di, pi, paint.current)}
-                  onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); set(di, pi, !has(di, pi)); } }}
+                  onClick={(e) => e.detail === 0 && set(di, pi, !has(di, pi))}
                 />
               </td>
             ))}

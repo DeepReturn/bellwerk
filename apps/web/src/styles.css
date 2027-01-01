@@ -81,7 +81,7 @@ label.check { display: flex; align-items: center; gap: 7px; font-size: 15px; col
 .problems li { border-left: 3px solid var(--bell); padding-left: 9px; }
 
 .grid-scroll { overflow-x: auto; }
-.grid { display: grid; grid-template-rows: auto; grid-auto-rows: 56px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-width: 640px; }
+.grid { display: grid; grid-template-rows: auto; grid-auto-rows: 56px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .corner, .day { grid-row: 1; border-bottom: 1px solid var(--line); padding: 7px 9px; font-weight: 600; min-height: 0; align-self: end; }
 .period { padding: 6px 9px; border-top: 1px solid var(--line); }
 .period small { display: block; color: var(--soft); }

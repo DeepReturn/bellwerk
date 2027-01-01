@@ -46,5 +46,10 @@ export function parseXml(source: string): XmlNode {
 
 export const child = (n: XmlNode | undefined, name: string): XmlNode | undefined => n?.children.find((c) => c.name === name);
 export const children = (n: XmlNode | undefined, name: string): XmlNode[] => n?.children.filter((c) => c.name === name) ?? [];
-export const text = (n: XmlNode | undefined, name: string): string => child(n, name)?.text.trim() ?? '';
-export const texts = (n: XmlNode | undefined, name: string): string[] => children(n, name).map((c) => c.text.trim());
+/** A name can consist of spaces only, which is not the same as no name. */
+const plain = (n: XmlNode): string => n.text.trim() || (/^ +$/.test(n.text) ? n.text : '');
+export const text = (n: XmlNode | undefined, name: string): string => {
+  const c = child(n, name);
+  return c ? plain(c) : '';
+};
+export const texts = (n: XmlNode | undefined, name: string): string[] => children(n, name).map(plain);

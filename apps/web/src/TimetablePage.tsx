@@ -208,7 +208,7 @@ export function TimetablePage({ school, check, findings }: Props) {
           )}
         </div>
         <div className="grid-scroll">
-          <div className="grid" style={{ gridTemplateColumns: `72px repeat(${school.days.length}, minmax(118px, 1fr))`, gridTemplateRows: rows.join(' ') }}>
+          <div className="grid" style={{ minWidth: 74 + 118 * school.days.length, gridTemplateColumns: `72px repeat(${school.days.length}, minmax(118px, 1fr))`, gridTemplateRows: rows.join(' ') }}>
             <div className="corner" />
             {school.days.map((d, i) => <div key={i} className="day">{d.name}</div>)}
             {school.periods.map((p, pi) => (

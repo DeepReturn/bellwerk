@@ -16,9 +16,9 @@ async function readFiles(files: File[], { t, m }: I18n): Promise<ImportResult> {
   if (untis.length) return importUntis(untis, m);
   const [first] = texts;
   if (!first) throw new Error('No file');
-  if (/\.fet$/i.test(first.name)) return importFet(first.text);
+  if (/\.fet$/i.test(first.name)) return importFet(first.text, m);
   if (/\.json$/i.test(first.name)) return { school: parseSchool(first.text), notes: [] };
-  return importLessonCsv(first.text, emptySchool(m.newSchool, m.weekdays));
+  return importLessonCsv(first.text, emptySchool(m.newSchool, m.weekdays), m);
 }
 
 export function useImporter(i18n: I18n, onDone: () => void): Importer {
@@ -56,7 +56,7 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
   const base = fileName(school);
   const calendarReady = !!school.termStart && !!school.termEnd && school.termStart <= school.termEnd && school.periods.every((p) => p.start && p.end);
   const replace = (next: () => void): void => void ((!school.lessons.length || window.confirm(f(t.replaceAsk, { name: school.name }))) && next());
-  const setDate = (key: 'termStart' | 'termEnd' | 'weekAStart', value: string): void => update((s) => { const { [key]: _, ...rest } = s; return value ? { ...rest, [key]: value } : rest; });
+  const setDate = (key: 'termStart' | 'termEnd' | 'weekAStart', value: string): void => void (value.length <= 10 && update((s) => { const { [key]: _, ...rest } = s; return value ? { ...rest, [key]: value } : rest; }));
   return (
     <div className="narrow-page files">
       <section>
@@ -77,7 +77,7 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
           </div>
         )}
         <div className="row">
-          <button onClick={() => download('lessons.csv', '\uFEFF' + lessonTemplate(), 'text/csv')}>{t.template}</button>
+          <button onClick={() => download('lessons.csv', '\uFEFF' + lessonTemplate(m), 'text/csv')}>{t.template}</button>
           <button onClick={() => replace(() => update(demoSchool(m)))}>{t.demo}</button>
           <button onClick={() => replace(onNew)}>{t.newSchool}</button>
         </div>
@@ -87,7 +87,7 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
         <div className="row">
           <button onClick={() => download(`${base}.json`, stringifySchool(school), 'application/json')}>{t.exportJson}</button>
           <button disabled={!school.plan.length} onClick={() => download(`${base}.html`, exportHtml(school, { messages: m, language }), 'text/html')}>{t.exportHtml}</button>
-          <button disabled={!school.plan.length} onClick={() => download(`${base}.csv`, '\uFEFF' + planCsv(school), 'text/csv')}>{t.exportCsv}</button>
+          <button disabled={!school.plan.length} onClick={() => download(`${base}.csv`, '\uFEFF' + planCsv(school, m), 'text/csv')}>{t.exportCsv}</button>
           <button disabled={!school.plan.length} onClick={() => download('GPU001.TXT', exportGpu001(school), 'text/plain')}>{t.exportGpu}</button>
         </div>
         <h3>{t.exportIcs}</h3>
@@ -137,8 +137,8 @@ function HolidayForm() {
       setTo('');
     }}>
       <label>{t.name}<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label>{t.from}<input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-      <label>{t.to}<input type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+      <label>{t.from}<input type="date" required max="9999-12-31" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+      <label>{t.to}<input type="date" min={from} max="9999-12-31" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       <button>{t.add}</button>
     </form>
   );

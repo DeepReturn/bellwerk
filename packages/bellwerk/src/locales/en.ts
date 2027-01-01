@@ -42,6 +42,10 @@ export const en = {
     notEnoughDays: '{lesson} has {needed} blocks on different days but only {available} days are possible.',
     dailyLimit: '{name} has {needed} periods, but the daily limit allows {available} a week.',
     parallelClash: '{name} is in two lessons that must run at the same time: {lessons}.',
+    noTime: '{lessons}: the required rules about times and order, blocked times and locked lessons leave no time that works.',
+    timesOverloaded: '{name} has {needed} periods in these lessons, but only {available} times are possible for them: {lessons}.',
+    weekOverloaded: '{name} has {needed} periods, but the required rules and blocked times together allow at most {available} a week.',
+    weekMinimum: '{name} has {needed} periods. They can’t be shared out so that the required rules for each day and the number of days are kept.',
   },
   reasons: {
     sameLesson: 'already in this lesson',
@@ -65,6 +69,25 @@ export const en = {
   newSchool: 'New school',
   untisImport: 'Untis import',
   weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+  /** Headings of the lesson table. The import in csv.ts has to know them too. */
+  columns: { class: 'class', group: 'group', subject: 'subject', teacher: 'teacher', periods: 'periods', room: 'room', week: 'week' },
+  templateRoom: 'Hall',
+  imports: {
+    missingColumns: 'The table needs a column for: {columns}',
+    badRow: 'row {row}: no subject or no number of periods',
+    untisFiles: 'GPU002.TXT (lessons) or GPU001.TXT (timetable) is needed',
+    untisPeriod: 'The files name a period outside 0 to {max}',
+    untisLong: 'Lesson {number} in GPU002.TXT has more than {max} periods a week',
+    untisEmpty: 'lesson {number} without periods',
+    untisSplit: 'lesson blocks that the timetable splits differently, left unplaced',
+    untisClash: 'class with two lessons at once, please set groups or A and B weeks there',
+    untisRequests: 'time requests for subjects or whole days',
+    untisPositive: 'time requests with a positive value',
+    notFet: 'This is not a FET file',
+    fetEmpty: 'This FET file has no days or hours',
+    fetMode: 'the "{mode}" mode, read as a plain week',
+    fetVirtualRooms: 'virtual rooms',
+  },
   /** The example school. */
   demo: {
     name: 'Lindenhof School', group: 'Group {n}', room: 'Room {n}', yard: 'School yard', hall: 'Entrance hall', canteen: 'Canteen',
