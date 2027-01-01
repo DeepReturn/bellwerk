@@ -44,10 +44,10 @@ const fail = (message: string): never => {
   throw new Stop(message);
 };
 
-function read(path: string | undefined): bw.School {
+function read(path: string | undefined, m: bw.Messages): bw.School {
   if (!path) return fail('Which file? See: bellwerk --help');
   if (!existsSync(path)) return fail(`${path} does not exist`);
-  return bw.parseSchool(readFileSync(path, 'utf8'));
+  return bw.parseSchool(readFileSync(path, 'utf8'), m);
 }
 
 function importAny(path: string | undefined, m: bw.Messages): bw.ImportResult {
@@ -115,7 +115,7 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case 'diagnose': {
-      const school = read(file);
+      const school = read(file, m);
       const findings = bw.diagnose(school);
       if (o.json) say(JSON.stringify(findings, null, 2));
       else if (!findings.length) say('No contradictions found.');
@@ -123,7 +123,7 @@ async function main(argv: string[]): Promise<number> {
       return findings.length ? 1 : 0;
     }
     case 'solve': {
-      const school = read(file);
+      const school = read(file, m);
       for (const f of bw.diagnose(school)) status(`Warning: ${bw.describeFinding(school, f, m)}\n`);
       const moves = number('moves');
       const seconds = number('time');
@@ -144,7 +144,7 @@ async function main(argv: string[]): Promise<number> {
       return solution.unplaced || solution.required ? 1 : 0;
     }
     case 'check': {
-      const school = read(file);
+      const school = read(file, m);
       const check = bw.checkPlan(school);
       const bad = check.clashes.length + check.blocked.length + check.acrossBreak.length + check.unplaced.length + check.broken.filter((b) => b.required).length;
       if (o.json) {
@@ -165,7 +165,7 @@ async function main(argv: string[]): Promise<number> {
       return bad ? 1 : 0;
     }
     case 'export': {
-      const school = read(file);
+      const school = read(file, m);
       switch (extname(o.out ?? '').toLowerCase()) {
         case '.html': write(bw.exportHtml(school, { messages: m, language })); return 0;
         case '.csv': write(bw.planCsv(school, m)); return 0;
@@ -179,7 +179,7 @@ async function main(argv: string[]): Promise<number> {
       }
     }
     case 'absent': {
-      const school = read(file);
+      const school = read(file, m);
       const date = o.date ?? fail('Which day? Add --date 2027-01-31');
       if (bw.dayIndexOf(school, date) < 0) return fail(`${date} is not a school day`);
       const teacher = o.teacher ? find(school.teachers, o.teacher) : undefined;
@@ -196,7 +196,7 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case 'duties': {
-      const school = read(file);
+      const school = read(file, m);
       if (!school.dutyPosts?.length) return fail('This school has no "dutyPosts". docs/file-format.md shows how to add them.');
       school.duties = bw.proposeDuties(school);
       if (o.out) write(extname(o.out).toLowerCase() === '.html' ? bw.exportDutiesHtml(school, { messages: m, language }) : bw.stringifySchool(school));
@@ -212,7 +212,7 @@ async function main(argv: string[]): Promise<number> {
       return open ? 1 : 0;
     }
     case 'staff':
-      write(bw.workloadCsv(read(file), m));
+      write(bw.workloadCsv(read(file, m), m));
       return 0;
     case 'rules':
       for (const r of bw.listRules()) say(`${r.type.padEnd(24)} ${bw.ruleTitle(r.type, m)}  ${JSON.stringify(Object.fromEntries(Object.entries(r.params as Record<string, { default: unknown }>).map(([k, v]) => [k, v.default])))}`);

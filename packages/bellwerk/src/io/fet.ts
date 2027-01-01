@@ -48,7 +48,7 @@ function weekdaysOf(names: string[]): number[] {
 
 /** `m` gives the language of the notes. Names of FET constraints stay as they are. */
 export function importFet(xml: string, m: Messages = en): ImportResult {
-  const root = parseXml(xml);
+  const root = parseXml(xml, m);
   if (root.name.toLowerCase() !== 'fet') throw new Error(m.imports.notFet);
   const notes = new Notes();
   const mode = text(root, 'Mode');

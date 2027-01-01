@@ -1,9 +1,11 @@
 import { toUtc } from './dates.js';
 import type { School } from './model.js';
+import { en, type Messages } from './locales/en.js';
+import { fillIn } from './locales/index.js';
 
 export class SchoolFormatError extends Error {
-  constructor(public readonly problems: string[]) {
-    super(`This is not a valid Bellwerk file:\n- ${problems.slice(0, 20).join('\n- ')}`);
+  constructor(public readonly problems: string[], header: string = en.file.header) {
+    super(`${header}\n- ${problems.slice(0, 20).join('\n- ')}`);
     this.name = 'SchoolFormatError';
   }
 }
@@ -37,46 +39,47 @@ const isDate = (d: unknown): boolean => {
 };
 
 /** Lists everything structurally wrong with a parsed document. Empty means it is safe to use. */
-export function schoolProblems(data: unknown): string[] {
+export function schoolProblems(data: unknown, m: Messages = en): string[] {
   const out: string[] = [];
-  if (!isObj(data)) return ['the file does not contain a JSON object'];
-  if (data.format !== 'bellwerk') return ['"format" is not "bellwerk"'];
-  if (data.version !== 1) return [`file version ${String(data.version)} is not supported, this program reads version 1`];
-  if (typeof data.name !== 'string') out.push('"name" is missing');
+  const f = m.file;
+  if (!isObj(data)) return [f.notObject];
+  if (data.format !== 'bellwerk') return [f.notFormat];
+  if (data.version !== 1) return [fillIn(f.version, { version: String(data.version) })];
+  if (typeof data.name !== 'string') out.push(f.noName);
   const lists = ['days', 'periods', 'subjects', 'teachers', 'classes', 'rooms', 'lessons', 'rules', 'plan'] as const;
   for (const key of lists) {
     const list = data[key];
-    if (!Array.isArray(list)) out.push(`"${key}" is not a list`);
-    else if (list.some((x) => !isObj(x))) out.push(`"${key}" contains something that is not an object`);
+    if (!Array.isArray(list)) out.push(fillIn(f.notList, { key }));
+    else if (list.some((x) => !isObj(x))) out.push(fillIn(f.notObjects, { key }));
   }
   for (const key of ['absences', 'covers', 'dutyPosts', 'duties', 'dutyCovers', 'holidays']) {
     const list = data[key];
-    if (list !== undefined && (!Array.isArray(list) || list.some((x) => !isObj(x)))) out.push(`"${key}" is not a list of objects`);
+    if (list !== undefined && (!Array.isArray(list) || list.some((x) => !isObj(x)))) out.push(fillIn(f.notObjectList, { key }));
   }
   if (out.length) return out;
 
   const s = data as unknown as School;
   const nDays = s.days.length;
   const nPeriods = s.periods.length;
-  if (!nDays) out.push('there are no days');
-  if (!nPeriods) out.push('there are no periods');
-  if (nDays > MAX_DAYS) out.push(`there are more than ${MAX_DAYS} days`);
-  if (nPeriods > MAX_PERIODS) out.push(`there are more than ${MAX_PERIODS} periods`);
+  if (!nDays) out.push(f.noDays);
+  if (!nPeriods) out.push(f.noPeriods);
+  if (nDays > MAX_DAYS) out.push(fillIn(f.tooManyDays, { max: MAX_DAYS }));
+  if (nPeriods > MAX_PERIODS) out.push(fillIn(f.tooManyPeriods, { max: MAX_PERIODS }));
   for (const key of ['weekAStart', 'termStart', 'termEnd'] as const)
-    if (s[key] !== undefined && !isDate(s[key])) out.push(`"${key}" is not a date`);
+    if (s[key] !== undefined && !isDate(s[key])) out.push(fillIn(f.notDate, { key }));
   for (const [key, fields] of Object.entries(TEXTS) as [keyof typeof TEXTS, readonly string[]][])
     (s[key] ?? []).forEach((item, i) => {
       for (const field of fields) {
         const value = (item as unknown as Record<string, unknown>)[field.replace('!', '')];
-        if (typeof value !== 'string' && (value !== undefined || field.endsWith('!'))) out.push(`entry ${i + 1} in "${key}" needs a text as "${field.replace('!', '')}"`);
+        if (typeof value !== 'string' && (value !== undefined || field.endsWith('!'))) out.push(fillIn(f.needsText, { n: i + 1, key, field: field.replace('!', '') }));
       }
     });
 
   const ids = (key: 'subjects' | 'teachers' | 'classes' | 'rooms' | 'lessons' | 'rules'): Set<string> => {
     const seen = new Set<string>();
     for (const item of s[key] as { id: string }[]) {
-      if (typeof item.id !== 'string' || !item.id) out.push(`an entry in "${key}" has no id`);
-      else if (seen.has(item.id)) out.push(`"${key}" has the id "${item.id}" twice`);
+      if (typeof item.id !== 'string' || !item.id) out.push(fillIn(f.noId, { key }));
+      else if (seen.has(item.id)) out.push(fillIn(f.idTwice, { key, id: item.id }));
       else seen.add(item.id);
     }
     return seen;
@@ -108,19 +111,19 @@ export function schoolProblems(data: unknown): string[] {
   }
   const blocks = new Map<string, number[]>();
   for (const l of s.lessons) {
-    if (!subjects.has(l.subjectId)) out.push(`lesson "${l.id}" uses the unknown subject "${l.subjectId}"`);
+    if (!subjects.has(l.subjectId)) out.push(fillIn(f.unknownSubject, { lesson: l.id, id: l.subjectId }));
     if (!Array.isArray(l.teacherIds)) out.push(`lesson "${l.id}" has no teacher list`);
-    else for (const t of l.teacherIds) if (!teachers.has(t)) out.push(`lesson "${l.id}" uses the unknown teacher "${t}"`);
+    else for (const t of l.teacherIds) if (!teachers.has(t)) out.push(fillIn(f.unknownTeacher, { lesson: l.id, id: t }));
     if (!Array.isArray(l.audience)) out.push(`lesson "${l.id}" has no class list`);
     else
       for (const a of l.audience) {
-        if (!isObj(a) || !classes.has(a.classId)) out.push(`lesson "${l.id}" uses the unknown class "${String(a?.classId)}"`);
+        if (!isObj(a) || !classes.has(a.classId)) out.push(fillIn(f.unknownClass, { lesson: l.id, id: String(a?.classId) }));
         else if (a.groupId !== undefined && !groups.get(a.classId)?.has(a.groupId))
           out.push(`lesson "${l.id}" uses the unknown group "${a.groupId}" of class "${a.classId}"`);
       }
     if (l.roomIds !== undefined && !Array.isArray(l.roomIds)) out.push(`lesson "${l.id}" has a broken room list`);
-    else for (const r of l.roomIds ?? []) if (!rooms.has(r)) out.push(`lesson "${l.id}" uses the unknown room "${r}"`);
-    for (const r of Object.values(l.blockRoomIds ?? {}).flat()) if (!rooms.has(r)) out.push(`lesson "${l.id}" uses the unknown room "${r}"`);
+    else for (const r of l.roomIds ?? []) if (!rooms.has(r)) out.push(fillIn(f.unknownRoom, { lesson: l.id, id: r }));
+    for (const r of Object.values(l.blockRoomIds ?? {}).flat()) if (!rooms.has(r)) out.push(fillIn(f.unknownRoom, { lesson: l.id, id: r }));
     if (!Array.isArray(l.blocks) || !l.blocks.every((b) => Number.isInteger(b) && b > 0)) out.push(`lesson "${l.id}" has broken block lengths`);
     else blocks.set(l.id, l.blocks);
     if (l.week !== undefined && l.week !== 'A' && l.week !== 'B') out.push(`lesson "${l.id}" has the unknown week "${String(l.week)}"`);
@@ -129,9 +132,9 @@ export function schoolProblems(data: unknown): string[] {
   for (const p of s.plan) {
     const len = blocks.get(p.lessonId)?.[p.block];
     const key = `${p.lessonId}#${p.block}`;
-    if (!lessons.has(p.lessonId) || len === undefined) out.push(`the plan places the unknown lesson block "${key}"`);
-    else if (!slotOk([p.day, p.period]) || p.period + len > nPeriods) out.push(`the plan places "${key}" outside the week`);
-    if (placed.has(key)) out.push(`the plan places "${key}" twice`);
+    if (!lessons.has(p.lessonId) || len === undefined) out.push(fillIn(f.planUnknown, { block: key }));
+    else if (!slotOk([p.day, p.period]) || p.period + len > nPeriods) out.push(fillIn(f.planOutside, { block: key }));
+    if (placed.has(key)) out.push(fillIn(f.planTwice, { block: key }));
     placed.add(key);
     if (p.roomId !== undefined && !rooms.has(p.roomId)) out.push(`the plan uses the unknown room "${p.roomId}"`);
   }
@@ -168,15 +171,15 @@ export function schoolProblems(data: unknown): string[] {
 }
 
 /** Parses a saved school. Throws SchoolFormatError with every problem found. */
-export function parseSchool(json: string): School {
+export function parseSchool(json: string, m: Messages = en): School {
   let data: unknown;
   try {
     data = JSON.parse(json);
   } catch {
-    throw new SchoolFormatError(['the file is not JSON']);
+    throw new SchoolFormatError([m.file.notJson], m.file.header);
   }
-  const problems = schoolProblems(data);
-  if (problems.length) throw new SchoolFormatError(problems);
+  const problems = schoolProblems(data, m);
+  if (problems.length) throw new SchoolFormatError(problems, m.file.header);
   return data as School;
 }
 

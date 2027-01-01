@@ -17,7 +17,7 @@ async function readFiles(files: File[], { t, m }: I18n): Promise<ImportResult> {
   const [first] = texts;
   if (!first) throw new Error('No file');
   if (/\.fet$/i.test(first.name)) return importFet(first.text, m);
-  if (/\.json$/i.test(first.name)) return { school: parseSchool(first.text), notes: [] };
+  if (/\.json$/i.test(first.name)) return { school: parseSchool(first.text, m), notes: [] };
   return importLessonCsv(first.text, emptySchool(m.newSchool, m.weekdays), m);
 }
 
@@ -34,7 +34,7 @@ export function useImporter(i18n: I18n, onDone: () => void): Importer {
       setError(undefined);
       try {
         const next = await readFiles(list, i18n);
-        const problems = schoolProblems(next.school);
+        const problems = schoolProblems(next.school, i18n.m);
         if (problems.length) throw new Error(problems.slice(0, 5).join('\n'));
         const now = currentSchool();
         if (now?.lessons.length && !window.confirm(f(t.replaceAsk, { name: now.name }))) return;
