@@ -1,4 +1,4 @@
-import { audienceLabel, parseBlocks, type Audience, type Lesson, type Room, type School, type SchoolClass, type Subject, type Teacher } from 'bellwerk';
+import { audienceLabel, formatBlocks, parseBlocks, type Audience, type Lesson, type Room, type School, type SchoolClass, type Subject, type Teacher } from 'bellwerk';
 import { useMemo, useState } from 'react';
 import { lessonsUsing, removeItem, removeTime, tidy, type ListKey } from './edit';
 import { useI18n } from './i18n';
@@ -195,7 +195,7 @@ function Lessons({ school }: { school: School }) {
               <div className="line">
                 <span className="dot" style={{ background: school.subjects.find((s) => s.id === l.subjectId)?.color ?? '#7b8794' }} />
                 <b className="cell-subject">{subject}</b><span className="cell-who">{who || '–'}</span><span className="cell-teacher">{teachers || '–'}</span>
-                <span className="muted grow">{l.blocks.join('+')}{l.week ? ` · ${t.week} ${l.week}` : ''}</span>
+                <span className="muted grow">{formatBlocks(l.blocks)}{l.week ? ` · ${t.week} ${l.week}` : ''}</span>
                 <button aria-expanded={l.id === openId} onClick={() => setOpenId(l.id === openId ? undefined : l.id)}>{l.id === openId ? t.done : t.edit}</button>
                 <button className="quiet" aria-label={`${t.remove} ${subject} ${who}`} title={t.remove} onClick={() => update((s) => tidy({ ...s, lessons: s.lessons.filter((x) => x.id !== l.id) }))}>×</button>
               </div>
@@ -211,7 +211,7 @@ function Lessons({ school }: { school: School }) {
 
 function LessonForm({ school, lesson, patch }: { school: School; lesson: Lesson; patch: (c: (l: Lesson) => Lesson, tag?: string) => void }) {
   const { t } = useI18n();
-  const [blocks, setBlocks] = useState(lesson.blocks.every((b) => b === 1) ? String(lesson.blocks.length) : lesson.blocks.join('+'));
+  const [blocks, setBlocks] = useState(formatBlocks(lesson.blocks));
   const parsed = parseBlocks(blocks);
   const valid = parsed && parsed.every((b) => b <= school.periods.length);
   const audience = school.classes.flatMap((c) => [{ id: c.id, name: c.name }, ...(c.groups ?? []).map((g) => ({ id: `${c.id}/${g.id}`, name: `${c.name} / ${g.name}` }))]);

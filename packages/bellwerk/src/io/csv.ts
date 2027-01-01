@@ -71,11 +71,23 @@ const COLUMNS: Record<string, string[]> = {
   week: ['week', 'woche', 'semaine'],
 };
 
-/** "4" is four single periods, "2+1+1" is one double and two singles. */
+/** "4" is four single periods, "2+1+1" is one double and two singles, "1x2" is one double alone. */
 export function parseBlocks(text: string): number[] | undefined {
-  const parts = text.split('+').map((p) => Number(p.trim().replace(',', '.')));
-  if (!text.trim() || parts.some((n) => !Number.isInteger(n) || n < 1 || n > 60)) return undefined;
-  return parts.length === 1 ? Array<number>(parts[0]!).fill(1) : parts;
+  const parts = text.split('+').map((p) => /^(?:(\d+)\s*[x×*]\s*)?(\d+)(?:[.,]0+)?$/i.exec(p.trim()));
+  const blocks: number[] = [];
+  for (const part of parts) {
+    const [times, length] = [Number(part?.[1] ?? 1), Number(part?.[2] ?? 0)];
+    if (times < 1 || length < 1 || times * length > 60) return undefined;
+    if (parts.length === 1 && part![1] === undefined) return Array<number>(length).fill(1);
+    blocks.push(...Array<number>(times).fill(length));
+  }
+  return blocks;
+}
+
+/** The shortest text that `parseBlocks` reads as these blocks. */
+export function formatBlocks(blocks: number[]): string {
+  if (blocks.length === 1 && blocks[0]! > 1) return `1x${blocks[0]}`;
+  return blocks.every((b) => b === 1) ? String(blocks.length) : blocks.join('+');
 }
 
 export const lessonTemplate = (): string =>

@@ -137,6 +137,17 @@ export function TimetablePage({ school, check, findings }: Props) {
       }),
   ];
 
+  /** Who has something to fix, for those who look at someone else's timetable. */
+  const elsewhere = (): string => {
+    const nameOf = (id: string): string | undefined => [...school.classes, ...school.teachers, ...school.rooms].find((x) => x.id === id)?.name;
+    const names = [
+      ...[...check.clashes, ...check.blocked].map((c) => nameOf(c.id)),
+      ...check.broken.filter((b) => b.required).map(({ who }) => (who.lessonIds ? lessonLabel(school, who.lessonIds[0]!) : nameOf(who.teacherId ?? who.classIds?.[0] ?? ''))),
+    ];
+    const list = [...new Set(names.filter((n) => n !== undefined))];
+    return `${list.slice(0, 5).join(', ')}${list.length > 5 ? ' …' : ''}`;
+  };
+
   const card = (c: Cell) => {
     const p = school.plan.find((x) => x.lessonId === c.lessonId && x.block === c.block);
     const clash = Array.from({ length: c.length }, (_, k) => clashing.has(`${c.lessonId} ${c.day}:${c.period + k}`)).some(Boolean);
@@ -301,7 +312,7 @@ export function TimetablePage({ school, check, findings }: Props) {
         ) : (
           <>
             <h3>{t.problems}</h3>
-            {problems.length ? <ul className="problems">{problems.slice(0, 30).map((p, i) => <li key={i}>{p}</li>)}</ul> : <p className="muted">{unplaced.length ? f(t.nUnplaced, { n: unplaced.length }) : t.noProblems}</p>}
+            {problems.length ? <ul className="problems">{problems.slice(0, 30).map((p, i) => <li key={i}>{p}</li>)}</ul> : <p className="muted">{unplaced.length ? f(t.nUnplaced, { n: unplaced.length }) : elsewhere() ? f(t.problemsAt, { names: elsewhere() }) : t.noProblems}</p>}
             <p className="muted">{t.pickLesson}</p>
           </>
         )}

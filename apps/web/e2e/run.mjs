@@ -223,6 +223,8 @@ await Promise.all([
     await page.getByRole('button', { name: 'Monday 1, blocked' }).waitFor();
     await list.getByRole('button', { name: 'Lessons' }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByLabel('Periods per week').fill('1x2');
+    await page.getByText('1x2', { exact: true }).waitFor();
     await page.getByLabel('Periods per week').fill('2+1+1');
     for (const name of ['1a', 'Ann', 'R1']) await page.locator('.pick-list').getByText(name, { exact: true }).click();
     await page.getByRole('button', { name: 'Plan timetable' }).click();
@@ -237,6 +239,8 @@ await Promise.all([
   test('imports Untis and FET files, reports errors and exports', async (page) => {
     await page.locator('input[type=file]').setInputFiles({ name: 'broken.fet', mimeType: 'text/xml', buffer: Buffer.from('<fet>') });
     await page.getByRole('alert').waitFor();
+    await page.locator('input[type=file]').setInputFiles({ name: 'lessons.xlsx', mimeType: 'application/zip', buffer: Buffer.from('PK') });
+    await page.getByRole('alert').filter({ hasText: 'save the table as CSV' }).waitFor();
     await page.locator('input[type=file]').setInputFiles([
       { name: 'GPU002.TXT', mimeType: 'text/plain', buffer: Buffer.from('1,3,3,3,"7a","M\xfcL","Ma","101"\r\n', 'latin1') },
       { name: 'GPU001.TXT', mimeType: 'text/plain', buffer: Buffer.from('1,"7a","M\xfcL","Ma","101",1,1\r\n1,"7a","M\xfcL","Ma","101",2,1\r\n1,"7a","M\xfcL","Ma","101",3,1\r\n', 'latin1') },
@@ -252,6 +256,10 @@ await Promise.all([
     await page.getByRole('button', { name: 'Stundenplan berechnen' }).waitFor();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `page is ${overflow}px too wide`);
+    for (const width of [1360, 900]) {
+      await page.setViewportSize({ width, height: 860 });
+      assert.ok(await page.getByRole('tablist').evaluate((x) => x.scrollWidth <= x.clientWidth), `tabs are cut off at ${width}px`);
+    }
   }, { viewport: { width: 390, height: 844 } }),
   test('runs from the single file without a server', planDemo, { address: new URL('../dist/bellwerk.html', import.meta.url).href, offline: true }),
 ]);

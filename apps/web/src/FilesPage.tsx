@@ -1,4 +1,4 @@
-import { decodeText, demoSchool, emptySchool, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, isUntisFile, lessonTemplate, parseSchool, planCsv, schoolProblems, stringifySchool, type ImportNote, type ImportResult, type Messages, type School } from 'bellwerk';
+import { decodeText, demoSchool, emptySchool, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, isUntisFile, lessonTemplate, parseSchool, planCsv, schoolProblems, stringifySchool, type ImportNote, type ImportResult, type School } from 'bellwerk';
 import { useRef, useState } from 'react';
 import { useI18n, type I18n } from './i18n';
 import { currentSchool, download, fileName, update } from './store';
@@ -9,7 +9,8 @@ export interface Importer {
   result: { school: School; notes: ImportNote[] } | undefined;
 }
 
-async function readFiles(files: File[], m: Messages): Promise<ImportResult> {
+async function readFiles(files: File[], { t, m }: I18n): Promise<ImportResult> {
+  if (files.some((file) => /\.(xlsx?|xlsm|ods|numbers)$/i.test(file.name))) throw new Error(t.excelFile);
   const texts = await Promise.all(files.map(async (file) => ({ name: file.name, text: decodeText(new Uint8Array(await file.arrayBuffer())) })));
   const untis = texts.filter((x) => isUntisFile(x.name));
   if (untis.length) return importUntis(untis, m);
@@ -20,7 +21,8 @@ async function readFiles(files: File[], m: Messages): Promise<ImportResult> {
   return importLessonCsv(first.text, emptySchool(m.newSchool, m.weekdays));
 }
 
-export function useImporter({ t, f, m }: I18n, onDone: () => void): Importer {
+export function useImporter(i18n: I18n, onDone: () => void): Importer {
+  const { t, f } = i18n;
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<Importer['result']>();
   return {
@@ -31,7 +33,7 @@ export function useImporter({ t, f, m }: I18n, onDone: () => void): Importer {
       if (!list.length) return;
       setError(undefined);
       try {
-        const next = await readFiles(list, m);
+        const next = await readFiles(list, i18n);
         const problems = schoolProblems(next.school);
         if (problems.length) throw new Error(problems.slice(0, 5).join('\n'));
         const now = currentSchool();
