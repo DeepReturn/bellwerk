@@ -6,7 +6,7 @@ export const PHONE_STYLE = `
 button,input{font:inherit;color:inherit}button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:9px;min-height:44px;padding:6px 12px}
 :focus-visible{outline:3px solid var(--bell);outline-offset:1px}h1,h2,p,ul{margin:0}ul{padding:0;list-style:none}
 header{background:#123c46;color:#eaf3f4;padding:max(12px,env(safe-area-inset-top)) 16px 12px}header>*{max-width:640px;margin:0 auto}
-header p{font-size:14px;opacity:.85}header div{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:25px;line-height:1.2}
+header p{font-size:14px;opacity:.85}header div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font-size:25px;line-height:1.2;flex:1 1 7em;min-width:0}
 header button{background:rgb(255 255 255/.12);border-color:transparent;flex:none;overflow-wrap:normal}
 main{max-width:640px;margin:0 auto;padding:12px 12px 32px;display:grid;gap:12px}
 h2{font-size:17px}.soft{color:var(--soft);font-size:14px}
@@ -28,7 +28,7 @@ details{background:var(--panel);border-radius:10px;padding:0 12px}summary{paddin
 .col>button{display:block;width:100%;height:46px;border:0;border-radius:0;padding:2px 0;font-size:14px;line-height:1.2;position:relative;background:none}.col>button[aria-current]{background:var(--main);color:var(--main-ink)}
 .rows{position:relative;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 58px)}.hour{height:58px;padding:5px 2px;text-align:center;font-size:13px;font-weight:600;line-height:1.25;border-top:1px solid var(--line)}.hour small{display:block;font-weight:400;font-size:11px;color:var(--soft)}
 .cell{position:absolute;overflow:hidden;border:1px solid var(--panel);border-left:3px solid var(--c,#8b98a8);border-radius:5px;background:var(--bg);background:color-mix(in srgb,var(--c,#8b98a8) 17%,var(--panel));padding:2px 3px;font-size:12px;line-height:1.25;overflow-wrap:normal;text-align:left;min-height:0}
-.cell b,.cell span{display:block;overflow:hidden;text-overflow:clip;white-space:nowrap}.cell.off b,.cell.off span{opacity:.6;text-decoration:line-through}.cell.new{outline:2px solid var(--bell);outline-offset:-2px}
+.cell b,.cell span{display:block;overflow:hidden;text-overflow:clip;white-space:nowrap}.cell b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.cell.off b,.cell.off span{opacity:.6;text-decoration:line-through}.cell.new{outline:2px solid var(--bell);outline-offset:-2px}
 footer{text-align:center;color:var(--soft);font-size:14px}`;
 
 /**
