@@ -11,6 +11,7 @@
 - "On different days" can ask for more than one day in between, and "One after the other" follows the order in which the lessons were picked.
 - Rules about several lessons can look at single blocks of a lesson (`blocksOf` in the file format).
 - The FET import reads many more rules, among them those about single activities. Rules and blocked times for a whole year now reach all its classes. Before, blocked times of a year were lost without a notice.
+- Files with a broken name, rule or absence, or with a week far too long, are refused with a reason. Before, such a file could leave the app blank, also after a reload.
 
 ## 0.1.0 (2026-12-31)
 
