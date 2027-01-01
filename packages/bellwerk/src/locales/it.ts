@@ -63,4 +63,9 @@ export const it: Messages = {
     duties: 'Sorveglianza', afterPeriod: 'dopo l’ora {period}', beforeSchool: 'prima della scuola', periodsAWeek: 'Ore a settimana', target: 'Previste', difference: 'Differenza',
     gaps: 'Ore buche', days: 'Giorni', covered: 'Sostituzioni fatte', missed: 'Sostituito da altri',
   },
+  /** The page for phones. */
+  phone: {
+    whose: 'Quale orario?', search: 'Cerca', notFound: 'Nessun risultato.', other: 'Cambia', today: 'Oggi', tomorrow: 'Domani', noLessons: 'Nessuna lezione', classAway: 'Classe assente',
+    weekBefore: 'Settimana precedente', weekAfter: 'Settimana successiva', hasChanges: 'con modifiche', changesFor: 'Le modifiche sono note solo dal {from} al {to}.', groups: 'I miei gruppi', groupsHint: 'Tocca i gruppi di cui non fai parte.', asOf: 'Aggiornato: {when}',
+  },
 };

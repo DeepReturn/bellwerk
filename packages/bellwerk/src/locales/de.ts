@@ -63,4 +63,9 @@ export const de: Messages = {
     duties: 'Pausenaufsicht', afterPeriod: 'nach Lektion {period}', beforeSchool: 'vor Schulbeginn', periodsAWeek: 'Lektionen pro Woche', target: 'Pensum', difference: 'Differenz',
     gaps: 'Zwischenstunden', days: 'Tage', covered: 'Vertreten für andere', missed: 'Von anderen vertreten',
   },
+  /** The page for phones. */
+  phone: {
+    whose: 'Welcher Stundenplan?', search: 'Suchen', notFound: 'Nichts gefunden.', other: 'Wechseln', today: 'Heute', tomorrow: 'Morgen', noLessons: 'Kein Unterricht', classAway: 'Klasse ist weg',
+    weekBefore: 'Woche davor', weekAfter: 'Woche danach', hasChanges: 'mit Änderungen', changesFor: 'Änderungen sind nur vom {from} bis {to} bekannt.', groups: 'Meine Gruppen', groupsHint: 'Gruppen antippen, in denen du nicht bist.', asOf: 'Stand: {when}',
+  },
 };

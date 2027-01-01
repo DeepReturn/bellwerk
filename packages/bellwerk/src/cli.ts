@@ -17,6 +17,8 @@ const HELP = `Bellwerk, school timetables from the command line
   bellwerk solve <school.json> [-o out.json]  plan all lessons
   bellwerk check <school.json>                list clashes and broken rules
   bellwerk export <school.json> -o <file>     .html, .csv, .txt (GPU001) or .ics
+  bellwerk publish <school.json> -o <file>    one page for phones: own timetable and
+                                              substitutions [--no-teachers]
   bellwerk absent <school.json> --date 2027-01-31 --teacher "Anna Frei"
                                               propose substitutions [-o list.html]
   bellwerk duties <school.json> [-o out]      share out break duties (.json or .html)
@@ -33,6 +35,7 @@ Options
       --keep            solve: start from the plan in the file
       --teacher, --class <name>   for .ics files and absent
       --lang <en|de|fr|it>    language of texts
+      --no-teachers     publish: leave out the timetables of teachers
       --json            print results as JSON
 `;
 
@@ -68,7 +71,7 @@ async function main(argv: string[]): Promise<number> {
     options: {
       out: { type: 'string', short: 'o' }, time: { type: 'string', short: 't' }, seed: { type: 'string' }, threads: { type: 'string' }, moves: { type: 'string' },
       keep: { type: 'boolean' }, teacher: { type: 'string' }, class: { type: 'string' }, date: { type: 'string' }, lang: { type: 'string' },
-      json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+      json: { type: 'boolean' }, 'no-teachers': { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
   const [command, file] = positionals;
@@ -173,6 +176,12 @@ async function main(argv: string[]): Promise<number> {
         }
         default: return fail('Name the output file with -o, ending in .html, .csv, .txt or .ics');
       }
+    }
+    case 'publish': {
+      const school = read(file);
+      if (!school.plan.length) return fail('There is no plan yet. Run "bellwerk solve" first.');
+      write(bw.exportPhoneHtml(school, { messages: m, language, teachers: !o['no-teachers'] }));
+      return 0;
     }
     case 'absent': {
       const school = read(file);

@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- A page for phones: students, parents and teachers look up their own timetable with each day's substitutions. The school saves it as one file and publishes it itself. Also as `bellwerk publish`.
 - Better plans for tight schools. The planner weighs every possible time of a lesson, moves up to three more lessons out of the way, and tries different settings in searches that run side by side.
 - Five new rules: last lesson of the day, side by side, on the same day, at most so many at the same time, and at most so many at certain times.
 - Three new rules for teachers: free periods per day, working days at least, and afternoons at most. The FET import reads them too.
