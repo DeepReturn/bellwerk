@@ -190,7 +190,7 @@ Nach jedem Import gilt: Vergleichen Sie unter **Pensen** die Lektionen pro Lehrp
 Öffnen Sie **Vertretungen** und wählen Sie oben das Datum.
 
 1. Wählen Sie bei **Abwesend** eine Lehrperson, eine Klasse (zum Beispiel auf einem Ausflug) oder ein Zimmer.
-2. Wählen Sie den Namen. Die Abwesenheit beginnt am Datum, das oben steht. Fehlt jemand mehrere Tage, setzen Sie **Bis** auf den letzten Tag. Fehlt jemand nur für einzelne Lektionen, setzen Sie **Ab Lektion** und **Bis Lektion**.
+2. Wählen Sie den Namen. Die Abwesenheit beginnt am Datum, das oben steht. Fehlt jemand mehrere Tage, setzen Sie **Bis** auf den letzten Tag. Fehlt jemand nur für einzelne Lektionen, setzen Sie **Ab Lektion** und **Bis Lektion**. Über mehrere Tage gilt **Ab Lektion** für den ersten und **Bis Lektion** für den letzten Tag.
 3. Klicken Sie auf **Abwesenheit eintragen**. Unten erscheinen die betroffenen Lektionen, alle **Offen**.
 4. Klicken Sie auf **Vorschläge übernehmen**. Bellwerk trägt für jede Lektion jemanden ein, der frei ist. Ist niemand frei, bleibt die Lektion offen.
 5. **Prüfen Sie jeden Vorschlag.** Mit **Ändern** sehen Sie, wer sonst noch könnte und warum.
@@ -208,6 +208,10 @@ Bellwerk **benachrichtigt niemanden**. Rufen Sie an oder schreiben Sie wie bishe
 Ist eine **Klasse** abwesend, fällt ihr Unterricht weg und erscheint nicht in der Liste. Die Lehrpersonen dieser Klasse werden dann bevorzugt als Vertretung vorgeschlagen.
 
 Mehrere Tage müssen Sie Tag für Tag durchgehen: Datum wechseln, Vorschläge übernehmen, prüfen.
+
+Kommt jemand doch, entfernen Sie die Abwesenheit mit **×**. Was Sie dafür eingetragen haben, verschwindet dann auch.
+
+Gibt es **A- und B-Wochen**, fragt die Seite nach **Ein Tag in einer A-Woche**, solange dieses Datum fehlt. Bis dahin stehen dort die Lektionen beider Wochen.
 
 **Vorsicht beim Neuberechnen:** Sind ab heute Vertretungen eingetragen, fragt Bellwerk vor **Stundenplan berechnen** und **Plan verbessern** nach. Lektionen können die Zeit wechseln, und die eingetragenen Vertretungen passen dann vielleicht nicht mehr. Prüfen Sie sie danach.
 

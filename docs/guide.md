@@ -190,7 +190,7 @@ After any import, open **Staff** and compare the periods of each teacher with yo
 Open **Substitutions** and choose the date at the top.
 
 1. Under **Absent**, choose a teacher, a class (on a trip, for example) or a room.
-2. Choose the name. The absence starts on the date at the top. For several days, set **To** to the last day. For part of a day, set **From period** and **To period**.
+2. Choose the name. The absence starts on the date at the top. For several days, set **To** to the last day. For part of a day, set **From period** and **To period**. Over several days, **From period** counts for the first day and **To period** for the last.
 3. Click **Add absence**. The lessons affected appear below, all marked **Open**.
 4. Click **Fill in proposals**. Bellwerk enters someone who is free for every lesson. If nobody is free, the lesson stays open.
 5. **Check every proposal.** **Change** shows who else could do it and why.
@@ -208,6 +208,10 @@ Bellwerk **notifies nobody**. Call or write to people as you do now. **Print lis
 If a **class** is absent, its lessons drop out and don't appear in the list. Its teachers are then preferred as substitutes.
 
 For several days, go through them one by one: change the date, fill in the proposals, check.
+
+If someone comes in after all, remove the absence with **×**. What you entered for it then goes away too.
+
+If you have **A and B weeks**, the page asks for **A day in an A week** as long as that date is missing. Until then it lists the lessons of both weeks.
 
 **Be careful when planning again:** if substitutions are entered for today or later, Bellwerk asks before **Plan timetable** and **Improve plan**. Lessons can move to other times, and the substitutions may then no longer fit. Check them afterwards.
 
