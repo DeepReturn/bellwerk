@@ -59,8 +59,8 @@ function importAny(path: string | undefined, m: bw.Messages): bw.ImportResult {
     return bw.importUntis(files.map((name) => ({ name, text: text(join(path, name)) })), m);
   }
   if (bw.isUntisFile(path)) return bw.importUntis([{ name: basename(path), text: text(path) }], m);
-  if (extname(path).toLowerCase() === '.fet') return bw.importFet(text(path));
-  if (/\.(csv|tsv|txt)$/i.test(path)) return bw.importLessonCsv(text(path), bw.emptySchool(m.newSchool, m.weekdays));
+  if (extname(path).toLowerCase() === '.fet') return bw.importFet(text(path), m);
+  if (/\.(csv|tsv|txt)$/i.test(path)) return bw.importLessonCsv(text(path), bw.emptySchool(m.newSchool, m.weekdays), m);
   return fail('Only .fet, .csv and GPU…TXT files can be imported');
 }
 
@@ -105,7 +105,7 @@ async function main(argv: string[]): Promise<number> {
       write(bw.stringifySchool(bw.demoSchool(m)));
       return 0;
     case 'template':
-      write(bw.lessonTemplate());
+      write(bw.lessonTemplate(m));
       return 0;
     case 'import': {
       const { school, notes } = importAny(file, m);
@@ -167,7 +167,7 @@ async function main(argv: string[]): Promise<number> {
       const school = read(file);
       switch (extname(o.out ?? '').toLowerCase()) {
         case '.html': write(bw.exportHtml(school, { messages: m, language })); return 0;
-        case '.csv': write(bw.planCsv(school)); return 0;
+        case '.csv': write(bw.planCsv(school, m)); return 0;
         case '.txt': write(bw.exportGpu001(school)); return 0;
         case '.ics': {
           if (!o.teacher && !o.class) return fail('A calendar needs --teacher or --class');

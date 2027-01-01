@@ -16,9 +16,9 @@ async function readFiles(files: File[], { t, m }: I18n): Promise<ImportResult> {
   if (untis.length) return importUntis(untis, m);
   const [first] = texts;
   if (!first) throw new Error('No file');
-  if (/\.fet$/i.test(first.name)) return importFet(first.text);
+  if (/\.fet$/i.test(first.name)) return importFet(first.text, m);
   if (/\.json$/i.test(first.name)) return { school: parseSchool(first.text), notes: [] };
-  return importLessonCsv(first.text, emptySchool(m.newSchool, m.weekdays));
+  return importLessonCsv(first.text, emptySchool(m.newSchool, m.weekdays), m);
 }
 
 export function useImporter(i18n: I18n, onDone: () => void): Importer {
@@ -77,7 +77,7 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
           </div>
         )}
         <div className="row">
-          <button onClick={() => download('lessons.csv', '\uFEFF' + lessonTemplate(), 'text/csv')}>{t.template}</button>
+          <button onClick={() => download('lessons.csv', '\uFEFF' + lessonTemplate(m), 'text/csv')}>{t.template}</button>
           <button onClick={() => replace(() => update(demoSchool(m)))}>{t.demo}</button>
           <button onClick={() => replace(onNew)}>{t.newSchool}</button>
         </div>
@@ -87,7 +87,7 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
         <div className="row">
           <button onClick={() => download(`${base}.json`, stringifySchool(school), 'application/json')}>{t.exportJson}</button>
           <button disabled={!school.plan.length} onClick={() => download(`${base}.html`, exportHtml(school, { messages: m, language }), 'text/html')}>{t.exportHtml}</button>
-          <button disabled={!school.plan.length} onClick={() => download(`${base}.csv`, '\uFEFF' + planCsv(school), 'text/csv')}>{t.exportCsv}</button>
+          <button disabled={!school.plan.length} onClick={() => download(`${base}.csv`, '\uFEFF' + planCsv(school, m), 'text/csv')}>{t.exportCsv}</button>
           <button disabled={!school.plan.length} onClick={() => download('GPU001.TXT', exportGpu001(school), 'text/plain')}>{t.exportGpu}</button>
         </div>
         <h3>{t.exportIcs}</h3>

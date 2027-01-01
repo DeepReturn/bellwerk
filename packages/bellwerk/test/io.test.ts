@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkPlan, decodeText, demoSchool, formatBlocks, exportCoversHtml, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, lessonTemplate,
+  checkPlan, decodeText, demoSchool, formatBlocks, exportCoversHtml, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, lessonTemplate, locales,
   parseBlocks, parseCsv, planCsv, schoolProblems, Solver, type School,
 } from '../src/index.js';
 import { at, tiny } from './helpers.js';
@@ -21,6 +21,29 @@ describe('lesson tables', () => {
     expect(school.lessons[0]).toMatchObject({ blocks: [2, 1, 1], roomIds: ['r-r101'] });
     expect(school.classes[0]!.groups!.map((g) => g.name)).toEqual(['French', 'Latin']);
     expect(school.lessons[3]).toMatchObject({ week: 'A', audience: [{ classId: 'c-7a' }, { classId: 'c-7b' }] });
+  });
+  it('writes and reads the template in every language', () => {
+    for (const m of Object.values(locales)) {
+      const { school, notes } = importLessonCsv(lessonTemplate(m), undefined, m);
+      expect(notes).toEqual([]);
+      expect(schoolProblems(school)).toEqual([]);
+      expect(school.subjects.map((s) => s.name)).toEqual(['mathematics', 'french', 'latin', 'choir'].map((s) => m.demo.subjects[s]));
+      expect(school.classes[0]!.groups).toHaveLength(2);
+      expect(school.teachers).toHaveLength(4);
+      expect(school.lessons[0]).toMatchObject({ blocks: [2, 1, 1], roomIds: ['r-r101'] });
+      expect(school.lessons[3]).toMatchObject({ week: 'A', roomIds: [school.rooms[1]!.id] });
+    }
+    expect(lessonTemplate().split('\r\n')[0]).toBe('class;group;subject;teacher;periods;room;week');
+  });
+  it('speaks the language of the user', () => {
+    const de = locales.de!;
+    expect(importLessonCsv('Klasse;Fach;Lehrperson;Lektionen\n1a;Sport;Müller;viele\n', undefined, de).notes[0]!.what).toBe('Zeile 2: Fach oder Anzahl Lektionen fehlt');
+    expect(() => importLessonCsv('Klasse;Fach\n1;2', undefined, de)).toThrow('In der Tabelle fehlen diese Spalten: Lehrperson, Lektionen');
+    expect(() => importUntis([], de)).toThrow('Es braucht GPU002.TXT');
+    expect(importUntis([{ name: 'GPU002.TXT', text: '7,0,,,"7a","AB","MA","R1"' }], de).notes[0]!.what).toBe('Unterricht 7 ohne Lektionen');
+    expect(() => importFet('<x></x>', de)).toThrow('Das ist keine FET-Datei');
+    expect(planCsv(tiny([{}]), de)).toBe('Tag;Lektion;Klasse;Fach;Lehrperson;Zimmer;Woche\r\n');
+    expect(planCsv(tiny([{}]))).toBe('day;period;class;subject;teacher;room;week\r\n');
   });
   it('reads German headings and reports rows it can’t use', () => {
     const { school, notes } = importLessonCsv('Klasse;Fach;Lehrperson;Lektionen\n1a;Mathe;Müller;3\n1a;Sport;Müller;viele\n');

@@ -1,3 +1,5 @@
+import { en, type Messages } from '../locales/en.js';
+import { fillIn } from '../locales/index.js';
 import type { Audience, Group, Lesson, Placement, RuleInstance, RuleTarget, School, SchoolClass, Slot } from '../model.js';
 import { Ids, Notes, type ImportResult } from './report.js';
 import { child, children, parseXml, text, texts, type XmlNode } from './xml.js';
@@ -34,12 +36,13 @@ const TEACHERS_ONLY = new Set(['maxDays', 'minDays', 'maxGapsPerDay', 'maxAftern
 
 const num = (n: XmlNode, name: string): number => Number(text(n, name)) || 0;
 
-export function importFet(xml: string): ImportResult {
+/** `m` gives the language of the notes. Names of FET constraints stay as they are. */
+export function importFet(xml: string, m: Messages = en): ImportResult {
   const root = parseXml(xml);
-  if (root.name.toLowerCase() !== 'fet') throw new Error('This is not a FET file');
+  if (root.name.toLowerCase() !== 'fet') throw new Error(m.imports.notFet);
   const notes = new Notes();
   const mode = text(root, 'Mode');
-  if (mode && mode !== 'Official') notes.add('changed', `the "${mode}" mode, read as a plain week`);
+  if (mode && mode !== 'Official') notes.add('changed', fillIn(m.imports.fetMode, { mode }));
 
   // In this mode each FET day is a morning or an afternoon.
   const halfDays = mode.startsWith('Mornings');
@@ -49,7 +52,7 @@ export function importFet(xml: string): ImportResult {
   // Old files list the names directly.
   if (!dayNames.length) dayNames.push(...texts(child(root, 'Days_List'), 'Name'));
   if (!hourNames.length) hourNames.push(...texts(child(root, 'Hours_List'), 'Name'));
-  if (!dayNames.length || !hourNames.length) throw new Error('This FET file has no days or hours');
+  if (!dayNames.length || !hourNames.length) throw new Error(m.imports.fetEmpty);
   const dayIndex = new Map(dayNames.map((n, i) => [n, i]));
   const hourIndex = new Map(hourNames.map((n, i) => [n, i]));
 
@@ -73,7 +76,7 @@ export function importFet(xml: string): ImportResult {
   const rooms: School['rooms'] = [];
   for (const r of children(child(root, 'Rooms_List'), 'Room')) {
     if (text(r, 'Virtual') === 'true') {
-      notes.add('skipped', 'virtual rooms');
+      notes.add('skipped', m.imports.fetVirtualRooms);
       continue;
     }
     if (roomIds.has(text(r, 'Name'))) continue;
