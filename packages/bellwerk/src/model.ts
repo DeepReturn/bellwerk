@@ -223,13 +223,12 @@ export interface School {
   termEnd?: string;
 }
 
-export function emptySchool(name = 'New school'): School {
-  const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+export function emptySchool(name = 'New school', weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']): School {
   return {
     format: 'bellwerk',
     version: 1,
     name,
-    days: weekdays.map((n, i) => ({ name: n, weekday: i + 1 })),
+    days: weekdays.slice(0, 5).map((n, i) => ({ name: n, weekday: i + 1 })),
     periods: Array.from({ length: 8 }, (_, i) => ({ name: String(i + 1) })),
     subjects: [],
     teachers: [],

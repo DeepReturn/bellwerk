@@ -47,17 +47,17 @@ function read(path: string | undefined): bw.School {
   return bw.parseSchool(readFileSync(path, 'utf8'));
 }
 
-function importAny(path: string | undefined): bw.ImportResult {
+function importAny(path: string | undefined, m: bw.Messages): bw.ImportResult {
   if (!path || !existsSync(path)) return fail(`${path ?? 'The file to import'} does not exist`);
   const text = (p: string): string => bw.decodeText(readFileSync(p));
   if (statSync(path).isDirectory()) {
     const files = readdirSync(path).filter(bw.isUntisFile);
     if (!files.length) return fail('There are no GPU…TXT files in this folder');
-    return bw.importUntis(files.map((name) => ({ name, text: text(join(path, name)) })));
+    return bw.importUntis(files.map((name) => ({ name, text: text(join(path, name)) })), m);
   }
-  if (bw.isUntisFile(path)) return bw.importUntis([{ name: basename(path), text: text(path) }]);
+  if (bw.isUntisFile(path)) return bw.importUntis([{ name: basename(path), text: text(path) }], m);
   if (extname(path).toLowerCase() === '.fet') return bw.importFet(text(path));
-  if (/\.(csv|tsv|txt)$/i.test(path)) return bw.importLessonCsv(text(path));
+  if (/\.(csv|tsv|txt)$/i.test(path)) return bw.importLessonCsv(text(path), bw.emptySchool(m.newSchool, m.weekdays));
   return fail('Only .fet, .csv and GPU…TXT files can be imported');
 }
 
@@ -99,13 +99,13 @@ async function main(argv: string[]): Promise<number> {
 
   switch (command) {
     case 'demo':
-      write(bw.stringifySchool(bw.demoSchool()));
+      write(bw.stringifySchool(bw.demoSchool(m)));
       return 0;
     case 'template':
       write(bw.lessonTemplate());
       return 0;
     case 'import': {
-      const { school, notes } = importAny(file);
+      const { school, notes } = importAny(file, m);
       write(bw.stringifySchool(school));
       status(`${school.classes.length} classes, ${school.teachers.length} teachers, ${school.rooms.length} rooms, ${school.lessons.length} lessons, ${school.rules.length} rules\n`);
       for (const n of notes) status(`  ${n.level}: ${n.what}${n.count > 1 ? ` (${n.count} times)` : ''}\n`);

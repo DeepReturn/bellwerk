@@ -130,12 +130,13 @@ await Promise.all([
     if (shots) await page.screenshot({ path: `${shots}/staff.png` });
   }),
   ...[
-    ['fr', 'Ouvrir l’école d’exemple', ['École', 'Règles', 'Surveillance', 'Remplacements', 'Personnel', 'Fichiers']],
-    ['it', 'Apri la scuola di esempio', ['Scuola', 'Regole', 'Sorveglianza', 'Sostituzioni', 'Personale', 'File']],
-  ].map(([language, open, pages]) =>
+    ['fr', 'Ouvrir l’école d’exemple', 'Lundi', ['École', 'Règles', 'Surveillance', 'Remplacements', 'Personnel', 'Fichiers']],
+    ['it', 'Apri la scuola di esempio', 'Lunedì', ['Scuola', 'Regole', 'Sorveglianza', 'Sostituzioni', 'Personale', 'File']],
+  ].map(([language, open, monday, pages]) =>
     test(`speaks "${language}" on every page`, async (page) => {
       await page.getByLabel('Language').selectOption(language);
       await page.getByRole('button', { name: open }).click();
+      await page.getByText(monday, { exact: true }).first().waitFor();
       for (const name of pages) {
         await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
         assert.doesNotMatch(await page.locator('main').innerText(), /undefined|\{\w+\}/);

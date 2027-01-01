@@ -1,3 +1,4 @@
+import { en, type Messages } from '../locales/en.js';
 import { emptySchool, type Group, type Lesson, type Placement, type School, type Slot } from '../model.js';
 import { defaultRules } from '../rules/index.js';
 import { parseCsv } from './csv.js';
@@ -29,7 +30,8 @@ interface Line {
 /** The Untis lesson number inside our lesson id. */
 const number = (lessonId: string): string => lessonId.slice(1).split('-')[0]!;
 
-export function importUntis(files: NamedFile[]): ImportResult {
+/** `m` gives the names of the days, which these files don't contain. */
+export function importUntis(files: NamedFile[], m: Messages = en): ImportResult {
   const table = new Map<string, string[][]>();
   for (const f of files) {
     const n = /gpu0(\d\d)/i.exec(f.name)?.[1];
@@ -45,10 +47,9 @@ export function importUntis(files: NamedFile[]): ImportResult {
   const periodNumbers = [...planRows.map((r) => Number(r[6])), ...requests.map((r) => Number(r[3])).filter((n, i) => n > 0 || Number(requests[i]![2]) > 0)];
   const firstPeriod = Math.min(1, ...periodNumbers);
   const lastPeriod = Math.max(8, ...periodNumbers);
-  const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const school: School = {
-    ...emptySchool('Untis import'),
-    days: Array.from({ length: Math.min(7, maxDay) }, (_, i) => ({ name: names[i]!, weekday: i + 1 })),
+    ...emptySchool(m.untisImport),
+    days: Array.from({ length: Math.min(7, maxDay) }, (_, i) => ({ name: m.weekdays[i]!, weekday: i + 1 })),
     periods: Array.from({ length: lastPeriod - firstPeriod + 1 }, (_, i) => ({ name: String(firstPeriod + i) })),
     rules: defaultRules(),
   };

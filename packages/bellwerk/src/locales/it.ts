@@ -63,4 +63,16 @@ export const it: Messages = {
     duties: 'Sorveglianza', afterPeriod: 'dopo l’ora {period}', beforeSchool: 'prima della scuola', periodsAWeek: 'Ore a settimana', target: 'Previste', difference: 'Differenza',
     gaps: 'Ore buche', days: 'Giorni', covered: 'Sostituzioni fatte', missed: 'Sostituito da altri',
   },
+  newSchool: 'Nuova scuola',
+  untisImport: 'Importazione Untis',
+  weekdays: ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'],
+  demo: {
+    name: 'Scuola Lindenhof', group: 'Gruppo {n}', room: 'Aula {n}', yard: 'Cortile', hall: 'Atrio', canteen: 'Mensa',
+    // The first language of the school comes under "german", the one next to Latin under "french".
+    subjects: {
+      mathematics: 'Matematica', german: 'Italiano', french: 'Francese', latin: 'Latino', english: 'Inglese', biology: 'Biologia', physics: 'Fisica', chemistry: 'Chimica',
+      history: 'Storia', geography: 'Geografia', music: 'Musica', art: 'Arte', sports: 'Sport', computing: 'Informatica', workshop: 'Lavoro manuale', choir: 'Coro',
+    },
+    rooms: { lab: ['Laboratorio {n}', 'Lab {n}'], music: ['Aula di musica', 'Mus'], art: ['Aula di arte', 'Arte'], gym: ['Palestra', 'Pal'], it: ['Aula informatica', 'Inf'], workshop: ['Officina', 'Off'] },
+  },
 };
