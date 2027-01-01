@@ -1,7 +1,7 @@
 import { addDays, dayIndexOf } from '../dates.js';
 import { audienceLabel, type School } from '../model.js';
 import { openDuties } from '../duties.js';
-import { lessonsOn } from '../substitute.js';
+import { coversOf, lessonsOn } from '../substitute.js';
 
 export interface CalendarOptions {
   teacherId?: string;
@@ -46,9 +46,8 @@ export function exportIcs(school: School, options: CalendarOptions): string {
   const at = (date: string, time: string): string => `${date.replace(/-/g, '')}T${time.replace(':', '')}00`;
 
   for (let date = termStart; date <= termEnd; date = addDays(date, 1)) {
-    const today = (school.covers ?? []).filter((c) => c.date === date);
     for (const { lesson, placement, length } of lessonsOn(school, date)) {
-      const covers = today.filter((c) => c.lessonId === lesson.id && c.block === placement.block);
+      const covers = coversOf(school, date, lesson.id, placement.block);
       if (covers.some((c) => c.kind === 'cancel')) continue;
       const away = (kind: string, id: string): boolean =>
         (school.absences ?? []).some(

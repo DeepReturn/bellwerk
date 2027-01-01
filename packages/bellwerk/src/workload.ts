@@ -1,4 +1,5 @@
 import type { School } from './model.js';
+import { isVoid } from './substitute.js';
 
 export interface Workload {
   teacherId: string;
@@ -36,7 +37,7 @@ export function workloads(school: School): Workload[] {
         if (busy.size) gaps += (Math.max(...busy) - Math.min(...busy) + 1 - busy.size) / 2;
       });
     const length = (c: { lessonId: string; block: number }): number => lessons.get(c.lessonId)?.blocks[c.block] ?? 0;
-    const covers = school.covers ?? [];
+    const covers = (school.covers ?? []).filter((c) => !isVoid(school, c));
     return {
       teacherId: t.id,
       periods,

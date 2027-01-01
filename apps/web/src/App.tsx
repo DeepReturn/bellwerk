@@ -17,12 +17,12 @@ type Page = (typeof PAGES)[number];
 const newSchool = (m: Messages): School => ({ ...emptySchool(m.newSchool, m.weekdays), rules: defaultRules() });
 
 export function App() {
-  const { school, canUndo, canRedo, storageFailed } = useStore();
+  const { school, canUndo, canRedo, storageFailed, unreadable } = useStore();
   const [language, setLanguage] = useState(() => localStorage.getItem('bellwerk.language') ?? navigator.language.slice(0, 2));
   const i18n = useMemo(() => makeI18n(language), [language]);
   const { t, f, m } = i18n;
   const [page, setPage] = useState<Page>('timetable');
-  const planner = usePlanner();
+  const planner = usePlanner(school);
   const importer = useImporter(i18n, () => setPage('files'));
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -33,7 +33,7 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if ((e.target instanceof HTMLInputElement && !/^(checkbox|radio|range|color)$/.test(e.target.type)) || e.target instanceof HTMLTextAreaElement) return;
       const key = e.key.toLowerCase();
       if (key !== 'z' && key !== 'y') return;
       e.preventDefault();
@@ -48,7 +48,7 @@ export function App() {
   const findings = useMemo(() => (school ? diagnose(school) : []), [school]);
 
   const languagePicker = (
-    <select aria-label="Language" value={i18n.language} onChange={(e) => setLanguage(e.target.value)}>
+    <select aria-label={t.language} value={i18n.language} onChange={(e) => setLanguage(e.target.value)}>
       {Object.entries(languages).map(([key, l]) => (
         <option key={key} value={key}>{l.label}</option>
       ))}
@@ -60,12 +60,14 @@ export function App() {
       <I18nContext value={i18n}>
         <main className="welcome" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void importer.read(e.dataTransfer.files); }}>
           <div className="welcome-top"><Logo />{languagePicker}</div>
+          {unreadable && <div className="notice bad" role="alert"><p>{t.unreadable}</p><button onClick={() => download('bellwerk.json', unreadable, 'application/json')}>{t.save}</button></div>}
           <h1>{t.welcome}</h1>
           <p className="lead">{t.welcomeText}</p>
           <div className="row">
             <button className="primary" onClick={() => update(demoSchool(m))}>{t.demo}</button>
             <button onClick={() => fileInput.current?.click()}>{t.openFile}</button>
             <button onClick={() => { update(newSchool(m)); setPage('data'); }}>{t.begin}</button>
+            {canRedo && <button onClick={redo}>{t.redo}</button>}
           </div>
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => { void importer.read(e.target.files); e.target.value = ''; }} />
           {importer.error && <p className="notice bad" role="alert">{importer.error}</p>}
@@ -82,6 +84,14 @@ export function App() {
     check.clashes.length + check.blocked.length && f(t.nClashes, { n: check.clashes.length + check.blocked.length }),
     required && f(t.nRequired, { n: required }),
   ].filter(Boolean);
+
+  const startPlanning = (keepPlan: boolean): void => {
+    const now = new Date().toLocaleDateString('sv');
+    const ahead = (school.covers ?? []).filter((c) => c.date >= now).length;
+    if (ahead && !window.confirm(f(t.planAsk, { n: ahead }))) return;
+    if (!keepPlan) setPage('timetable');
+    planner.start(school, keepPlan);
+  };
 
   return (
     <I18nContext value={i18n}>
@@ -113,8 +123,8 @@ export function App() {
           </>
         ) : (
           <>
-            {school.plan.length > 0 && <button disabled={!school.lessons.length} onClick={() => planner.start(school, true)}>{t.improve}</button>}
-            <button className="primary" disabled={!school.lessons.length} onClick={() => { setPage('timetable'); planner.start(school, false); }}>{t.plan}</button>
+            {school.plan.length > 0 && <button disabled={!school.lessons.length} onClick={() => startPlanning(true)}>{t.improve}</button>}
+            <button className="primary" disabled={!school.lessons.length} onClick={() => startPlanning(false)}>{t.plan}</button>
           </>
         )}
       </div>

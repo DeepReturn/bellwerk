@@ -2,6 +2,7 @@ import { breakName, dutyCandidates, dutyDays, dutyProblems, exportDutiesHtml, pr
 import { useMemo, useState } from 'react';
 import { Picks } from './DataPage';
 import { useI18n } from './i18n';
+import { NumberInput } from './NumberInput';
 import { newId, printPage, update } from './store';
 
 export function DutyPage({ school }: { school: School }) {
@@ -55,7 +56,7 @@ export function DutyPage({ school }: { school: School }) {
                 <select aria-label={t.when} value={post.after} onChange={(e) => patch(post.id, { after: Number(e.target.value) })}>
                   {[-1, ...school.periods.keys()].map((p) => <option key={p} value={p}>{breakName(school, p, m)}</option>)}
                 </select>
-                <label className="check">{t.people}<input className="narrow" type="number" min={1} max={50} value={post.people ?? 1} onChange={(e) => e.target.value && patch(post.id, { people: Math.min(50, Math.max(1, Math.round(Number(e.target.value)))) }, `people${post.id}`)} /></label>
+                <label className="check">{t.people}<NumberInput className="narrow" min={1} max={50} value={post.people ?? 1} onChange={(people) => patch(post.id, { people }, `people${post.id}`)} /></label>
                 <span className="grow" />
                 <button aria-expanded={post.id === openId} onClick={() => setOpenId(post.id === openId ? undefined : post.id)}>{post.id === openId ? t.done : t.dayPick}</button>
                 <button className="quiet" title={t.remove} aria-label={`${t.remove} ${post.name}`} onClick={() => remove(post.id)}>×</button>
