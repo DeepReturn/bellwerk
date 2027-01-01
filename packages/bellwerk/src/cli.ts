@@ -183,7 +183,7 @@ async function main(argv: string[]): Promise<number> {
       if (bw.dayIndexOf(school, date) < 0) return fail(`${date} is not a school day`);
       const teacher = o.teacher ? find(school.teachers, o.teacher) : undefined;
       if (teacher) school.absences = [...(school.absences ?? []), { id: `cli-${teacher.id}`, kind: 'teacher', refId: teacher.id, from: date, to: date }];
-      school.covers = [...(school.covers ?? []), ...bw.proposeCovers(school, date)];
+      school.covers = [...(school.covers ?? []).filter((c) => !bw.isVoid(school, c)), ...bw.proposeCovers(school, date)];
       if (o.out && extname(o.out).toLowerCase() === '.html') write(bw.exportCoversHtml(school, date, { messages: m, language }));
       else if (o.out) write(bw.stringifySchool(school));
       else if (o.json) say(JSON.stringify(school.covers.filter((c) => c.date === date), null, 2));

@@ -75,6 +75,24 @@ describe('substitutions', () => {
     expect(proposeCovers(s, MONDAY)).toEqual([{ date: MONDAY, lessonId: 'z', block: 0, kind: 'room', roomId: 'r2' }]);
   });
 
+  it('opens a lesson again when its substitute falls ill too', () => {
+    const s = school();
+    s.covers = [{ date: MONDAY, lessonId: 'x', block: 0, kind: 'substitute', absentTeacherId: 't1', teacherId: 't2' }];
+    expect(openLessons(s, MONDAY)[0]!.solved).toBe(true);
+    s.absences!.push({ id: 'a2', kind: 'teacher', refId: 't2', from: MONDAY, to: MONDAY });
+    expect(openLessons(s, MONDAY).map((o) => [o.lesson.id, o.solved])).toEqual([['x', false], ['y', false]]);
+    expect(proposeCovers(s, MONDAY).map((c) => c.lessonId)).toContain('x');
+  });
+
+  it('leaves the teacher alone when a class works by itself and only the room is missing', () => {
+    const s = school();
+    s.rooms = ['r1', 'r2', 'r3', 'r4'].map((id) => ({ id, name: id }));
+    s.lessons[0]!.blockRoomIds = { 0: ['r1', 'r4'] };
+    s.covers = [{ date: MONDAY, lessonId: 'x', block: 0, kind: 'selfStudy' }];
+    s.absences!.push({ id: 'a2', kind: 'room', refId: 'r1', from: MONDAY, to: MONDAY, lastPeriod: 0 });
+    expect(proposeCovers(s, MONDAY)).toEqual([{ date: MONDAY, lessonId: 'x', block: 0, kind: 'room', roomId: 'r4' }]);
+  });
+
   it('knows A and B weeks', () => {
     const s = tiny([{ id: 'x', week: 'B' }]);
     s.plan = [at('x', 0, 0)];

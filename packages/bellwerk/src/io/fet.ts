@@ -1,5 +1,5 @@
 import { en, type Messages } from '../locales/en.js';
-import { fillIn } from '../locales/index.js';
+import { fillIn, locales } from '../locales/index.js';
 import type { Audience, Group, Lesson, Placement, RuleInstance, RuleTarget, School, SchoolClass, Slot } from '../model.js';
 import { Ids, Notes, type ImportResult } from './report.js';
 import { child, children, parseXml, text, texts, type XmlNode } from './xml.js';
@@ -35,6 +35,16 @@ const PERSON_RULES: Record<string, { type: string; params: (c: XmlNode) => Recor
 const TEACHERS_ONLY = new Set(['maxDays', 'minDays', 'maxGapsPerDay', 'maxAfternoons']);
 
 const num = (n: XmlNode, name: string): number => Number(text(n, name)) || 0;
+
+/** The weekdays that these names stand for, in any of our languages and also shortened. Otherwise the week starts on Monday. */
+function weekdaysOf(names: string[]): number[] {
+  const plain = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+  for (const { weekdays } of Object.values(locales)) {
+    const found = names.map((n) => 1 + weekdays.findIndex((w) => plain(n) && (plain(w).startsWith(plain(n)) || plain(n).startsWith(plain(w)))));
+    if (found.every(Boolean) && new Set(found).size === names.length) return found;
+  }
+  return names.map((_, i) => i + 1);
+}
 
 /** `m` gives the language of the notes. Names of FET constraints stay as they are. */
 export function importFet(xml: string, m: Messages = en): ImportResult {
@@ -219,6 +229,9 @@ export function importFet(xml: string, m: Messages = en): ImportResult {
     if (!ids.length) return;
     for (const a of activities.values()) if (pick(a) && (strong || !roomsOf.has(a))) roomsOf.set(a, ids);
   };
+  /** FET uses home rooms only for activities without another room. */
+  const homeRooms: (() => void)[] = [];
+  const roomGiven = new Map<FetActivity, string>();
   const roomsIn = (c: XmlNode): string[] => [...texts(c, 'Preferred_Room'), ...texts(c, 'Room')];
   const plan: Placement[] = [];
   /** The lessons of some activities in the order given, narrowed to these blocks. */
@@ -424,6 +437,10 @@ export function importFet(xml: string, m: Messages = en): ImportResult {
       case 'ActivityPreferredRoom':
       case 'ActivityPreferredRooms':
         setRooms(roomsIn(c), (a) => a.id === text(c, 'Activity_Id'), true);
+        if (name === 'ActivityPreferredRoom') {
+          const [a, room] = [activities.get(text(c, 'Activity_Id')), roomIds.has(roomsIn(c)[0]!) && roomIds.get(roomsIn(c)[0]!)];
+          if (a && room) roomGiven.set(a, room);
+        }
         break;
       case 'StudentsSetHomeRoom':
       case 'StudentsSetHomeRooms': {
@@ -431,16 +448,21 @@ export function importFet(xml: string, m: Messages = en): ImportResult {
         const cls = classes.find((x) => x.id === a?.classId);
         const first = roomsIn(c).find((r) => roomIds.has(r));
         if (cls && first && !a?.groupId) cls.homeRoomId = roomIds.get(first);
-        setRooms(roomsIn(c), (x) => x.students.length === 1 && x.students[0] === text(c, 'Students'), false);
+        homeRooms.push(() => setRooms(roomsIn(c), (x) => x.students.length === 1 && x.students[0] === text(c, 'Students'), false));
         break;
       }
       case 'TeacherHomeRoom':
       case 'TeacherHomeRooms':
-        setRooms(roomsIn(c), (a) => a.teachers[0] === text(c, 'Teacher'), false);
+        homeRooms.push(() => setRooms(roomsIn(c), (a) => a.teachers[0] === text(c, 'Teacher'), false));
         break;
       default:
         skip();
     }
+  }
+  homeRooms.forEach((set) => set());
+  for (const [a, roomId] of roomGiven) {
+    const p = plan.find((x) => x.lessonId === a.lessonId && x.block === a.block);
+    if (p) p.roomId = roomId;
   }
   for (const l of lessons) {
     const own = ofLesson.get(l.id)!.map((a) => roomsOf.get(a) ?? []);
@@ -456,11 +478,12 @@ export function importFet(xml: string, m: Messages = en): ImportResult {
     else for (const row of sorted) addRule(node, type, {}, targetOf(row));
   }
 
+  const weekdays = weekdaysOf(dayNames);
   const school: School = {
     format: 'bellwerk',
     version: 1,
     name: text(root, 'Institution_Name') || 'FET import',
-    days: dayNames.map((name, i) => ({ name, ...(dayNames.length <= 7 ? { weekday: i + 1 } : {}) })),
+    days: dayNames.map((name, i) => ({ name, ...(dayNames.length <= 7 ? { weekday: weekdays[i] } : {}) })),
     periods: hourNames.map((name) => {
       const times = /^(\d{1,2}[:.]\d{2})(?:\s*[-–]\s*(\d{1,2}[:.]\d{2}))?$/.exec(name);
       const clean = (t: string): string => t.replace('.', ':').padStart(5, '0');

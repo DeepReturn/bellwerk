@@ -225,6 +225,8 @@ export function exportGpu001(school: School): string {
   };
   const text = (s: string): string => `"${s.replace(/"/g, "'")}"`;
   const rows: string[] = [];
+  // Schools with a period 0 count from there.
+  const first = school.periods[0]?.name === '0' ? 0 : 1;
   const number = new Map(school.lessons.map((l, i) => [l.id, i + 1]));
   // Parallel lessons share one number, that is how Untis ties them together.
   for (const r of school.rules)
@@ -241,7 +243,7 @@ export function exportGpu001(school: School): string {
     for (let k = 0; k < l.blocks[p.block]!; k++)
       for (const c of classes)
         for (const t of teachers)
-          rows.push([number.get(l.id)!, text(c), text(t), text(short(school.subjects, l.subjectId)), text(short(school.rooms, p.roomId)), p.day + 1, p.period + k + 1].join(','));
+          rows.push([number.get(l.id)!, text(c), text(t), text(short(school.subjects, l.subjectId)), text(short(school.rooms, p.roomId)), school.days[p.day]?.weekday ?? p.day + 1, p.period + k + first].join(','));
   }
   return rows.join('\r\n') + (rows.length ? '\r\n' : '');
 }

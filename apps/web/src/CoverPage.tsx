@@ -1,4 +1,4 @@
-import { audienceLabel, breakName, dayIndexOf, exportCoversHtml, freeRooms, fromUtc, openDuties, openLessons, proposeCovers, proposeDutyCovers, rankDutySubstitutes, rankSubstitutes, weekOf, type Absence, type Cover, type OpenLesson, type School } from 'bellwerk';
+import { audienceLabel, breakName, dayIndexOf, exportCoversHtml, freeRooms, fromUtc, openDuties, openLessons, isVoid, proposeCovers, proposeDutyCovers, rankDutySubstitutes, rankSubstitutes, weekOf, type Absence, type Cover, type OpenLesson, type School } from 'bellwerk';
 import { useMemo, useState } from 'react';
 import { useI18n } from './i18n';
 import { newId, printPage, update } from './store';
@@ -31,7 +31,7 @@ export function CoverPage({ school }: { school: School }) {
         <span className="muted">{day >= 0 ? school.days[day]!.name : ''}{week ? ` · ${t.week} ${week}` : ''}</span>
         <span className="grow" />
         <button disabled={!open.length && !duties.length} onClick={print}>{t.print}</button>
-        <button className="primary" disabled={open.every((o) => o.solved) && duties.every((d) => d.cover)} onClick={() => update((s) => ({ ...s, covers: [...(s.covers ?? []), ...proposeCovers(s, date)], dutyCovers: [...(s.dutyCovers ?? []), ...proposeDutyCovers(s, date)] }))}>{t.propose}</button>
+        <button className="primary" disabled={open.every((o) => o.solved) && duties.every((d) => d.cover)} onClick={() => update((s) => ({ ...s, covers: [...(s.covers ?? []).filter((c) => !isVoid(s, c)), ...proposeCovers(s, date)], dutyCovers: [...(s.dutyCovers ?? []), ...proposeDutyCovers(s, date)] }))}>{t.propose}</button>
       </div>
       {day < 0 && <p className="empty">{t.noSchool}</p>}
       {day >= 0 && (

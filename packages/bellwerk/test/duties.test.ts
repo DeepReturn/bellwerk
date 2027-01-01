@@ -81,6 +81,14 @@ describe('break duty', () => {
     expect(coverRows(s, MONDAY).at(-1)).toMatchObject({ open: false, instead: 'Teacher t2', room: 'Yard' });
     expect(openDuties(s, '2027-01-05')).toEqual([]);
 
+    // t2 falls ill as well, and then t3 is not there in this week.
+    const ill: School = { ...s, absences: [...s.absences, { id: 'b', kind: 'teacher', refId: 't2', from: MONDAY, to: MONDAY }] };
+    ill.plan = [...s.plan.filter((p) => p.lessonId !== 'z'), at('z', 0, 2)];
+    expect(proposeDutyCovers(ill, MONDAY).map((c) => c.teacherId)).toEqual(['t3']);
+    ill.weekAStart = MONDAY;
+    ill.lessons = s.lessons.map((l) => (l.id === 'z' ? { ...l, week: 'B' } : l));
+    expect(proposeDutyCovers(ill, MONDAY)).toEqual([]);
+
     s.periods = s.periods.map((p, i) => ({ ...p, start: `0${i + 1}:00`, end: `0${i + 1}:45` }));
     s.termStart = MONDAY;
     s.termEnd = '2027-01-11';

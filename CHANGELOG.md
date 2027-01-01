@@ -1,12 +1,5 @@
 # Changelog
 
-## Not released yet
-
-- School holidays can be entered next to the term dates. Calendars, substitutions and break duties leave them out.
-- Blocked times of one class or teacher can be added to all others with one click, for example for a free Wednesday afternoon.
-- Planning again asks first when substitutions are entered for today or later.
-- The notes of the import, the table for filling in lessons and the Excel export are now in German, French and Italian too. The import reads the column titles of all four languages.
-
 ## 0.2.0 (2027-01-01)
 
 - Better plans for tight schools. The planner weighs every possible time of a lesson, moves up to three more lessons out of the way, clears whole afternoons for the new afternoon rule, and tries different settings in searches that run side by side.
@@ -21,6 +14,13 @@
 - Rules about several lessons can look at single blocks of a lesson (`blocksOf` in the file format).
 - The FET import reads many more rules, among them those about single activities. Rules and blocked times for a whole year now reach all its classes. Before, blocked times of a year were lost without a notice.
 - Files with a broken name, rule or absence, or with a week far too long, are refused with a reason. Before, such a file could leave the app blank, also after a reload.
+- School holidays can be entered next to the term dates. Calendars, substitutions and break duties leave them out.
+- Blocked times of one class or teacher can be added to all others with one click, for example for a free Wednesday afternoon.
+- Planning again asks first when substitutions are entered for today or later.
+- The notes of the import, the table for filling in lessons and the Excel export are now in German, French and Italian too. The import reads the column titles of all four languages.
+- Fixed: when a substitute falls ill too, their lessons and break duties are open again. In A and B weeks, break duties only go to teachers who are at school that week.
+- Fixed: the FET import knows weekdays by their names, so a week that starts on Sunday gets the right dates. It also keeps the rooms of a finished timetable.
+- Fixed: the GPU001 export keeps period 0 and the real weekdays.
 
 ## 0.1.0 (2026-12-31)
 

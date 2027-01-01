@@ -1,5 +1,5 @@
 import { dayIndexOf, fromUtc, toUtc, weekOf } from './dates.js';
-import { byId, type Absence, type Cover, type Lesson, type Placement, type School } from './model.js';
+import { byId, roomsFor, type Absence, type Cover, type Lesson, type Placement, type School } from './model.js';
 
 /** A lesson that can't take place as planned on a date. */
 export interface OpenLesson {
@@ -61,8 +61,18 @@ export function lessonsOn(school: School, date: string): { lesson: Lesson; place
 const classesAway = (school: School, lesson: Lesson, date: string, period: number, length: number): boolean =>
   lesson.audience.length > 0 && lesson.audience.every((a) => isAway(school, 'class', a.classId, date, period, length));
 
-const coversOf = (school: School, date: string, lessonId: string, block: number): Cover[] =>
-  (school.covers ?? []).filter((c) => c.date === date && c.lessonId === lessonId && c.block === block);
+/** True when the substitute or the other room of a decision is not available either, for example because the substitute fell ill. */
+export function isVoid(school: School, c: Cover): boolean {
+  const lesson = school.lessons.find((l) => l.id === c.lessonId);
+  const placement = school.plan.find((p) => p.lessonId === c.lessonId && p.block === c.block);
+  if (!lesson || !placement) return false;
+  const away = (kind: Absence['kind'], id: string | undefined): boolean => !!id && isAway(school, kind, id, c.date, placement.period, lesson.blocks[c.block] ?? 1);
+  return away('teacher', c.teacherId) || away('room', c.roomId);
+}
+
+/** The decisions for a lesson on a date that still hold. */
+export const coversOf = (school: School, date: string, lessonId: string, block: number): Cover[] =>
+  (school.covers ?? []).filter((c) => c.date === date && c.lessonId === lessonId && c.block === block && !isVoid(school, c));
 
 /** Lessons on a date that need a decision, or already have one. */
 export function openLessons(school: School, date: string): OpenLesson[] {
@@ -165,7 +175,7 @@ export function freeRooms(school: School, open: Pick<OpenLesson, 'date' | 'lesso
     const room = own.find((c) => c.roomId)?.roomId ?? other.placement.roomId;
     if (room) taken.add(room);
   }
-  const usual = new Set(lesson.roomIds ?? []);
+  const usual = new Set(roomsFor(lesson, placement.block));
   const size = lesson.audience.reduce((n, a) => n + (a.groupId ? 0 : (school.classes.find((c) => c.id === a.classId)?.size ?? 0)), 0);
   return school.rooms
     .filter((r) => !taken.has(r.id) && !isAway(school, 'room', r.id, date, placement.period, length))
@@ -185,7 +195,7 @@ export function proposeCovers(school: School, date: string): Cover[] {
   const added: Cover[] = [];
   type Need = { open: OpenLesson; absent: string };
   const needs: Need[] = openLessons(working, date)
-    .filter((o) => !o.solved)
+    .filter((o) => !o.solved && !o.covers.some((c) => c.kind === 'selfStudy'))
     .flatMap((open) =>
       open.absentTeacherIds
         .filter((t) => !open.covers.some((c) => c.kind === 'substitute' && c.absentTeacherId === t))
