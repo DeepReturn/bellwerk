@@ -228,6 +228,20 @@ await Promise.all([
     await page.getByRole('tab', { name: 'Teachers' }).click();
     assert.deepEqual(await markers.locator('li').allTextContents(), ['Break duty: Office']);
   }),
+  test('copies blocked times to all classes and undoes it', async (page) => {
+    await page.getByRole('button', { name: 'Open the example school' }).click();
+    await nav(page, 'School');
+    await page.locator('.side .list').getByRole('button', { name: 'Classes' }).click();
+    const row = (i) => page.locator('.rows > li').nth(i);
+    await row(0).getByRole('button', { name: 'Details' }).click();
+    await row(0).getByRole('button', { name: 'Wednesday 6, free' }).click();
+    await row(0).getByRole('button', { name: 'Apply to all classes' }).click();
+    await row(1).getByRole('button', { name: 'Details' }).click();
+    await row(1).getByRole('button', { name: 'Wednesday 6, blocked' }).waitFor();
+    if (shots) await page.screenshot({ path: `${shots}/blocked.png` });
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await row(1).getByRole('button', { name: 'Wednesday 6, free' }).waitFor();
+  }),
   test('builds a small school by hand', async (page) => {
     await page.getByRole('button', { name: 'Start empty' }).click();
     const list = page.locator('.side .list');
