@@ -39,7 +39,7 @@ Am schnellsten lernen Sie Bellwerk mit unserer kleinen Übungsschule kennen: 4 K
 1. Öffnen Sie [beispiel-unterricht.csv](guide/beispiel-unterricht.csv) und laden Sie die Datei mit dem Pfeil-Symbol oben rechts («Download raw file») herunter.
 2. Klicken Sie in Bellwerk auf **Datei öffnen oder importieren** und wählen Sie die Datei.
 
-Bellwerk meldet: «4 Klassen, 10 Lehrpersonen und 49 Unterrichtseinträge gelesen.» Der Knopf **Beispielschule öffnen** zeigt eine grössere Schule, deren Namen und Fächer aber englisch sind.
+Bellwerk meldet: «4 Klassen, 10 Lehrpersonen und 49 Unterrichtseinträge gelesen.» Der Knopf **Beispielschule öffnen** zeigt eine grössere Schule, die schon fertig erfasst ist.
 
 ### Schritt 1: Tage und Zeiten
 
@@ -47,7 +47,6 @@ Bellwerk meldet: «4 Klassen, 10 Lehrpersonen und 49 Unterrichtseinträge gelese
 
 ![Tage und Zeiten mit Beginn und Ende jeder Lektion](guide/de/times.png)
 
-- Die Tage heissen nach einem Import aus einer Tabelle «Monday», «Tuesday» und so weiter. Überschreiben Sie sie.
 - Tragen Sie Beginn und Ende jeder Lektion ein. Ohne diese Zeiten gibt es später keine Kalender.
 - Setzen Sie bei jeder grossen Pause und **vor dem Mittag** das Häkchen **Danach grosse Pause**. Sonst legt Bellwerk Doppellektionen über die Pause.
 
@@ -75,9 +74,8 @@ Unter **Unterricht** steht, wer was bei wem hat. Mit **Bearbeiten** ändern Sie 
 | `4` | vier einzelne Lektionen |
 | `2+1+1` | eine Doppellektion und zwei einzelne |
 | `2+2` | zwei Doppellektionen |
+| `1x2` | eine einzige Doppellektion |
 | `2` | **zwei einzelne** Lektionen, keine Doppellektion |
-
-**Nur eine einzige Doppellektion pro Woche** können Sie so nicht eingeben. Ein Umweg: Erfassen Sie zwei Einträge mit je `1` Lektion. Fügen Sie dann unter **Regeln** die Regel **Direkt nacheinander** hinzu, wählen Sie die beiden Einträge aus und setzen Sie das Häkchen **Pflicht**.
 
 **Mehrere Zimmer** bei einem Eintrag heissen «eines davon», nicht «alle».
 
@@ -144,8 +142,8 @@ Eine Zeile steht für ein Fach bei einer Klasse oder Gruppe:
 | Klasse | Gruppe | Fach | Lehrperson | Lektionen | Zimmer | Woche |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1a | | Deutsch | Sandra Meier | 2+1+1+1 | 101 | |
-| 1a | Gruppe 1 | Textiles Gestalten | Monika Ammann | 1+1 | Handarbeit | |
-| 1a | Gruppe 2 | Technisches Gestalten | Peter Hofer | 1+1 | Werkraum | |
+| 1a | Gruppe 1 | Textiles Gestalten | Monika Ammann | 1x2 | Handarbeit | |
+| 1a | Gruppe 2 | Technisches Gestalten | Peter Hofer | 1x2 | Werkraum | |
 | 1a, 1b, 2a, 2b | | Chor | Elena Rossi | 1 | Musikzimmer | A |
 
 - Nötig sind **Klasse**, **Fach**, **Lehrperson** und **Lektionen**. Der Rest ist freiwillig. Die Titel müssen in der ersten Zeile stehen.
@@ -153,11 +151,11 @@ Eine Zeile steht für ein Fach bei einer Klasse oder Gruppe:
 - Schreiben Sie Namen immer genau gleich. «S. Meier» und «Sandra Meier» werden zwei Personen.
 - **Woche** ist leer, `A` oder `B`.
 
-Speichern Sie die Tabelle als CSV, in Excel unter **Speichern unter** als **CSV UTF-8**. Eine normale Excel-Datei (.xlsx) kann Bellwerk nicht lesen. Es meldet dann auf Englisch «The table needs a column for …».
+Speichern Sie die Tabelle als CSV, in Excel unter **Speichern unter** als **CSV UTF-8**. Eine normale Excel-Datei (.xlsx) kann Bellwerk nicht lesen. Meldet es «The table needs a column for …», fehlt in der ersten Zeile ein nötiger Titel.
 
 Als Vorlage dient unsere [Übungsdatei](guide/beispiel-unterricht.csv). Unter **Dateien** gibt es auch **Leere Unterrichtstabelle**, aber mit englischen Titeln und Beispielzeilen, die Sie löschen müssen.
 
-Danach fehlen noch die Tage, Zeiten und Sperrungen: weiter bei [Schritt 1](#schritt-1-tage-und-zeiten).
+Danach fehlen noch die Zeiten der Lektionen und die Sperrungen: weiter bei [Schritt 1](#schritt-1-tage-und-zeiten).
 
 ### Aus Untis
 
@@ -179,7 +177,7 @@ Die Textdateien enthalten nicht alles. Prüfen Sie danach:
 - **Gruppen und A/B-Wochen fehlen.** Haben zwei Halbklassen gleichzeitig Unterricht, meldet Bellwerk Konflikte («class with two lessons at once»), wie im Bild. Legen Sie bei der Klasse Gruppen an und weisen Sie diese dem Unterricht zu. Unterricht mit gemeinsamer Nummer in Untis wird automatisch in Gruppen aufgeteilt.
 - **Zeitwünsche:** −3 wird zu «gesperrt», −2 und −1 werden zu Wünschen. Positive Werte fallen weg.
 - **Planungsregeln** aus Untis fehlen. Sie beginnen mit den fünf üblichen Regeln.
-- **Lektionszeiten** fehlen, und die Tage heissen englisch.
+- **Lektionszeiten** fehlen.
 
 ### Aus FET
 
@@ -243,9 +241,8 @@ Darin stehen die Pläne und Namen aller Lehrpersonen. Klären Sie, ob Sie das ö
 
 ## 6. Was Sie verwirren könnte
 
-- **«Hier gibt es nichts zu tun», obwohl oben Rot steht.** Rechts stehen nur die offenen Punkte der gerade gewählten Klasse oder Person. Suchen Sie links nach einer roten Zahl, auch bei den Lehrpersonen und Zimmern.
-- **Der Knopf «Zimmer» ist abgeschnitten.** Links neben dem Stundenplan ist er nur halb zu sehen. Er funktioniert trotzdem.
-- **Englische Wörter.** Nach einem Tabellen- oder Untis-Import oder mit **Leer beginnen** heissen Schule und Tage englisch. Überschreiben Sie sie unter **Schule**. Bei Gruppen aus einer Tabelle steht als Einteilung «groups». Das können Sie so lassen.
+- **«Hier gibt es nichts zu tun», obwohl oben Rot steht.** Rechts stehen nur die offenen Punkte der gerade gewählten Klasse oder Person. Meist steht dort auch, bei wem die anderen sind. Links zeigt eine rote Zahl, wo etwas offen ist.
+- **Englische Wörter.** Die Hinweise nach einem Import, die leere Unterrichtstabelle und die Spaltentitel der Tabelle für Excel sind noch englisch. Bei Gruppen aus einer Tabelle steht als Einteilung «groups». Das können Sie so lassen.
 - **«Liste drucken» tut nichts.** Der Browser hat vermutlich das neue Fenster blockiert. Erlauben Sie Pop-ups für diese Seite.
 - **«30.5 Lektionen» bei einer Klasse.** Unterricht alle zwei Wochen zählt halb, und Lektionen von Gruppen sind in dieser Zahl nicht dabei.
 

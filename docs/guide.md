@@ -74,9 +74,8 @@ Only block what is truly impossible. For "rather not" there are wishes, see step
 | `4` | four single periods |
 | `2+1+1` | one double and two singles |
 | `2+2` | two doubles |
+| `1x2` | just one double |
 | `2` | **two singles**, not a double |
-
-**Just one double period a week** can't be entered this way. As a workaround, make two entries with `1` period each. Then go to **Rules**, add the rule **One after the other**, choose the two entries and tick **Required**.
 
 **Several rooms** on one entry mean "any one of these", not "all of them".
 
@@ -143,8 +142,8 @@ One row is one subject for one class or group:
 | class | group | subject | teacher | periods | room | week |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1a | | German | Sandra Meier | 2+1+1+1 | 101 | |
-| 1a | Group 1 | Textiles | Monika Ammann | 1+1 | Textile room | |
-| 1a | Group 2 | Workshop | Peter Hofer | 1+1 | Workshop room | |
+| 1a | Group 1 | Textiles | Monika Ammann | 1x2 | Textile room | |
+| 1a | Group 2 | Workshop | Peter Hofer | 1x2 | Workshop room | |
 | 1a, 1b, 2a, 2b | | Choir | Elena Rossi | 1 | Music room | A |
 
 - **class**, **subject**, **teacher** and **periods** are needed. The rest is optional. The titles must be in the first row.
@@ -152,7 +151,7 @@ One row is one subject for one class or group:
 - Always write names exactly the same. "S. Meier" and "Sandra Meier" become two people.
 - **week** is empty, `A` or `B`.
 
-Save the table as CSV. In Excel, choose **Save As** and then **CSV UTF-8**. Bellwerk can't read a normal Excel file (.xlsx). It then says "The table needs a column for …".
+Save the table as CSV. In Excel, choose **Save As** and then **CSV UTF-8**. Bellwerk can't read a normal Excel file (.xlsx). If it says "The table needs a column for …", a required title is missing in the first row.
 
 You can use our [practice file](guide/example-lessons.csv) as a template. **Files** also has an **Empty lesson table**. It contains a few sample rows that you need to delete.
 
@@ -242,7 +241,7 @@ It contains the timetables and names of all teachers. Before you put it on the s
 
 ## 6. Things that may confuse you
 
-- **"Nothing to fix here" although the top shows red.** The right side only lists open points of the class or person you have selected. Look for a red number on the left, also under teachers and rooms.
+- **"Nothing to fix here" although the top shows red.** The right side only lists open points of the class or person you have selected. Usually it also says where the others are. A red number on the left shows where something is open.
 - **"groups" as a division.** Groups from a spreadsheet get this name. You can leave it.
 - **"Print list" does nothing.** The browser has probably blocked the new window. Allow pop-ups for this page.
 - **"30.5 periods" for a class.** Lessons every other week count half, and lessons of groups are not part of this number.
