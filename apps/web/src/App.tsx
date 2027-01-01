@@ -1,4 +1,4 @@
-import { checkPlan, demoSchool, diagnose, emptySchool, defaultRules, stringifySchool, type School } from 'bellwerk';
+import { checkPlan, demoSchool, diagnose, emptySchool, defaultRules, stringifySchool, type Messages, type School } from 'bellwerk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CoverPage } from './CoverPage';
 import { DutyPage } from './DutyPage';
@@ -14,13 +14,13 @@ import { TimetablePage } from './TimetablePage';
 const PAGES = ['timetable', 'data', 'rules', 'duties', 'substitutions', 'staff', 'files'] as const;
 type Page = (typeof PAGES)[number];
 
-const newSchool = (): School => ({ ...emptySchool(), rules: defaultRules() });
+const newSchool = (m: Messages): School => ({ ...emptySchool(m.newSchool, m.weekdays), rules: defaultRules() });
 
 export function App() {
   const { school, canUndo, canRedo, storageFailed } = useStore();
   const [language, setLanguage] = useState(() => localStorage.getItem('bellwerk.language') ?? navigator.language.slice(0, 2));
   const i18n = useMemo(() => makeI18n(language), [language]);
-  const { t, f } = i18n;
+  const { t, f, m } = i18n;
   const [page, setPage] = useState<Page>('timetable');
   const planner = usePlanner();
   const importer = useImporter(i18n, () => setPage('files'));
@@ -63,9 +63,9 @@ export function App() {
           <h1>{t.welcome}</h1>
           <p className="lead">{t.welcomeText}</p>
           <div className="row">
-            <button className="primary" onClick={() => update(demoSchool())}>{t.demo}</button>
+            <button className="primary" onClick={() => update(demoSchool(m))}>{t.demo}</button>
             <button onClick={() => fileInput.current?.click()}>{t.openFile}</button>
-            <button onClick={() => { update(newSchool()); setPage('data'); }}>{t.begin}</button>
+            <button onClick={() => { update(newSchool(m)); setPage('data'); }}>{t.begin}</button>
           </div>
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => { void importer.read(e.target.files); e.target.value = ''; }} />
           {importer.error && <p className="notice bad" role="alert">{importer.error}</p>}
@@ -125,7 +125,7 @@ export function App() {
         {page === 'substitutions' && <CoverPage school={school} />}
         {page === 'duties' && <DutyPage school={school} />}
         {page === 'staff' && <StaffPage school={school} />}
-        {page === 'files' && <FilesPage school={school} importer={importer} onNew={() => { update(newSchool()); setPage('data'); }} />}
+        {page === 'files' && <FilesPage school={school} importer={importer} onNew={() => { update(newSchool(m)); setPage('data'); }} />}
       </main>
     </I18nContext>
   );

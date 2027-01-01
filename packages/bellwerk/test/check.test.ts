@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMove, checkPlan, demoSchool, describeFinding, diagnose, locales, moveOptions, parseSchool, SchoolFormatError, stringifySchool } from '../src/index.js';
+import { applyMove, checkPlan, demoSchool, describeFinding, diagnose, locales, moveOptions, parseSchool, SchoolFormatError, schoolProblems, stringifySchool } from '../src/index.js';
 import { at, tiny } from './helpers.js';
 
 describe('checkPlan', () => {
@@ -25,6 +25,17 @@ describe('checkPlan', () => {
 describe('diagnose', () => {
   const codes = (s: ReturnType<typeof tiny>): string[] => [...new Set(diagnose(s).map((f) => f.code))];
 
+  it('has the example school in every language, with the same lessons', () => {
+    const plain = demoSchool();
+    for (const m of Object.values(locales)) {
+      const school = demoSchool(m);
+      expect(schoolProblems(school)).toEqual([]);
+      expect([school.lessons, school.rules]).toEqual([plain.lessons, plain.rules]);
+      expect(school.days.map((d) => d.name)).toEqual(m.weekdays.slice(0, 5));
+      expect(JSON.stringify(school)).not.toMatch(/undefined|\{n\}/);
+    }
+    expect(demoSchool(locales.de).subjects[0]!.name).toBe('Mathematik');
+  });
   it('has nothing to say about a school that works', () => expect(diagnose(demoSchool())).toEqual([]));
   it('finds a teacher with too many lessons', () => {
     const school = tiny([{ blocks: [1, 1, 1] }], [], 1, 2);

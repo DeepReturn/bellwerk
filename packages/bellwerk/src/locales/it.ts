@@ -68,4 +68,16 @@ export const it: Messages = {
     whose: 'Quale orario?', search: 'Cerca', notFound: 'Nessun risultato.', other: 'Cambia', today: 'Oggi', tomorrow: 'Domani', noLessons: 'Nessuna lezione', classAway: 'Classe assente',
     weekBefore: 'Settimana precedente', weekAfter: 'Settimana successiva', hasChanges: 'con modifiche', changesFor: 'Le modifiche sono note solo dal {from} al {to}.', groups: 'I miei gruppi', groupsHint: 'Tocca i gruppi di cui non fai parte.', asOf: 'Aggiornato: {when}',
   },
+  newSchool: 'Nuova scuola',
+  untisImport: 'Importazione Untis',
+  weekdays: ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'],
+  demo: {
+    name: 'Scuola Lindenhof', group: 'Gruppo {n}', room: 'Aula {n}', yard: 'Cortile', hall: 'Atrio', canteen: 'Mensa',
+    // The first language of the school comes under "german", the one next to Latin under "french".
+    subjects: {
+      mathematics: 'Matematica', german: 'Italiano', french: 'Francese', latin: 'Latino', english: 'Inglese', biology: 'Biologia', physics: 'Fisica', chemistry: 'Chimica',
+      history: 'Storia', geography: 'Geografia', music: 'Musica', art: 'Arte', sports: 'Sport', computing: 'Informatica', workshop: 'Lavoro manuale', choir: 'Coro',
+    },
+    rooms: { lab: ['Laboratorio {n}', 'Lab {n}'], music: ['Aula di musica', 'Mus'], art: ['Aula di arte', 'Arte'], gym: ['Palestra', 'Pal'], it: ['Aula informatica', 'Inf'], workshop: ['Officina', 'Off'] },
+  },
 };

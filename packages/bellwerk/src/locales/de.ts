@@ -68,4 +68,15 @@ export const de: Messages = {
     whose: 'Welcher Stundenplan?', search: 'Suchen', notFound: 'Nichts gefunden.', other: 'Wechseln', today: 'Heute', tomorrow: 'Morgen', noLessons: 'Kein Unterricht', classAway: 'Klasse ist weg',
     weekBefore: 'Woche davor', weekAfter: 'Woche danach', hasChanges: 'mit Änderungen', changesFor: 'Änderungen sind nur vom {from} bis {to} bekannt.', groups: 'Meine Gruppen', groupsHint: 'Gruppen antippen, in denen du nicht bist.', asOf: 'Stand: {when}',
   },
+  newSchool: 'Neue Schule',
+  untisImport: 'Untis-Import',
+  weekdays: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+  demo: {
+    name: 'Schule Lindenhof', group: 'Gruppe {n}', room: 'Zimmer {n}', yard: 'Pausenplatz', hall: 'Eingangshalle', canteen: 'Mensa',
+    subjects: {
+      mathematics: 'Mathematik', german: 'Deutsch', french: 'Französisch', latin: 'Latein', english: 'Englisch', biology: 'Biologie', physics: 'Physik', chemistry: 'Chemie',
+      history: 'Geschichte', geography: 'Geografie', music: 'Musik', art: 'Gestalten', sports: 'Sport', computing: 'Informatik', workshop: 'Werken', choir: 'Chor',
+    },
+    rooms: { lab: ['Labor {n}', 'Lab {n}'], music: ['Musikzimmer', 'Musik'], art: ['Gestaltungsraum', 'Gest'], gym: ['Turnhalle', 'TH'], it: ['Informatikzimmer', 'Inf'], workshop: ['Werkraum', 'Werk'] },
+  },
 };

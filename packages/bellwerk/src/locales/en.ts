@@ -67,5 +67,19 @@ export const en = {
     whose: 'Whose timetable?', search: 'Search', notFound: 'Nothing found.', other: 'Change', today: 'Today', tomorrow: 'Tomorrow', noLessons: 'No lessons', classAway: 'Class is away',
     weekBefore: 'Previous week', weekAfter: 'Next week', hasChanges: 'with changes', changesFor: 'Changes are only known from {from} to {to}.', groups: 'My groups', groupsHint: 'Tap the groups you are not in.', asOf: 'As of {when}',
   },
+  newSchool: 'New school',
+  untisImport: 'Untis import',
+  weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+  /** The example school. */
+  demo: {
+    name: 'Lindenhof School', group: 'Group {n}', room: 'Room {n}', yard: 'School yard', hall: 'Entrance hall', canteen: 'Canteen',
+    // The first language of the school comes under "german", the one next to Latin under "french".
+    subjects: {
+      mathematics: 'Mathematics', german: 'German', french: 'French', latin: 'Latin', english: 'English', biology: 'Biology', physics: 'Physics', chemistry: 'Chemistry',
+      history: 'History', geography: 'Geography', music: 'Music', art: 'Art', sports: 'Sports', computing: 'Computing', workshop: 'Workshop', choir: 'Choir',
+    } as Record<string, string>,
+    /** Name and short name. */
+    rooms: { lab: ['Science lab {n}', 'Lab {n}'], music: ['Music room', 'Music'], art: ['Art room', 'Art'], gym: ['Sports hall', 'Gym'], it: ['Computer room', 'IT'], workshop: ['Workshop', 'Shop'] } as Record<string, [name: string, short: string]>,
+  },
 };
 export type Messages = typeof en;

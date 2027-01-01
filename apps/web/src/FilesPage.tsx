@@ -1,4 +1,4 @@
-import { decodeText, demoSchool, exportGpu001, exportHtml, exportIcs, exportPhoneHtml, importFet, importLessonCsv, importUntis, isUntisFile, lessonTemplate, parseSchool, planCsv, schoolProblems, stringifySchool, type ImportNote, type ImportResult, type School } from 'bellwerk';
+import { decodeText, demoSchool, emptySchool, exportGpu001, exportHtml, exportIcs, exportPhoneHtml, importFet, importLessonCsv, importUntis, isUntisFile, lessonTemplate, parseSchool, planCsv, schoolProblems, stringifySchool, type ImportNote, type ImportResult, type Messages, type School } from 'bellwerk';
 import { useRef, useState } from 'react';
 import { useI18n, type I18n } from './i18n';
 import { currentSchool, download, fileName, printPage, update } from './store';
@@ -9,18 +9,18 @@ export interface Importer {
   result: { school: School; notes: ImportNote[] } | undefined;
 }
 
-async function readFiles(files: File[]): Promise<ImportResult> {
+async function readFiles(files: File[], m: Messages): Promise<ImportResult> {
   const texts = await Promise.all(files.map(async (file) => ({ name: file.name, text: decodeText(new Uint8Array(await file.arrayBuffer())) })));
   const untis = texts.filter((x) => isUntisFile(x.name));
-  if (untis.length) return importUntis(untis);
+  if (untis.length) return importUntis(untis, m);
   const [first] = texts;
   if (!first) throw new Error('No file');
   if (/\.fet$/i.test(first.name)) return importFet(first.text);
   if (/\.json$/i.test(first.name)) return { school: parseSchool(first.text), notes: [] };
-  return importLessonCsv(first.text);
+  return importLessonCsv(first.text, emptySchool(m.newSchool, m.weekdays));
 }
 
-export function useImporter({ t, f }: I18n, onDone: () => void): Importer {
+export function useImporter({ t, f, m }: I18n, onDone: () => void): Importer {
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<Importer['result']>();
   return {
@@ -31,7 +31,7 @@ export function useImporter({ t, f }: I18n, onDone: () => void): Importer {
       if (!list.length) return;
       setError(undefined);
       try {
-        const next = await readFiles(list);
+        const next = await readFiles(list, m);
         const problems = schoolProblems(next.school);
         if (problems.length) throw new Error(problems.slice(0, 5).join('\n'));
         const now = currentSchool();
@@ -78,7 +78,7 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
         )}
         <div className="row">
           <button onClick={() => download('lessons.csv', '\uFEFF' + lessonTemplate(), 'text/csv')}>{t.template}</button>
-          <button onClick={() => replace(() => update(demoSchool()))}>{t.demo}</button>
+          <button onClick={() => replace(() => update(demoSchool(m)))}>{t.demo}</button>
           <button onClick={() => replace(onNew)}>{t.newSchool}</button>
         </div>
       </section>

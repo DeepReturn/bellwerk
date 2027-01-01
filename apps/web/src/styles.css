@@ -87,6 +87,13 @@ label.check { display: flex; align-items: center; gap: 7px; font-size: 15px; col
 .period small { display: block; color: var(--soft); }
 .slot { position: relative; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .slot.break { border-bottom: 3px solid var(--line); }
+.duty-time, .duty-cell { border-top: 1px solid var(--line); background: var(--hover); font-size: 11px; }
+.duty-time { padding: 4px 6px; line-height: 1.2; overflow-wrap: anywhere; }
+.duty-label { font-weight: 600; }
+.duty-cell { border-left: 1px solid var(--line); min-width: 0; pointer-events: none; }
+.duty-markers { position: relative; z-index: 2; list-style: none; margin: 0; padding: 3px 5px; background: var(--warn-bg); color: var(--ink); overflow-wrap: anywhere; }
+.duty-markers li + li { margin-top: 2px; }
+
 .slot.blocked { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--hover) 6px 9px); }
 .slot.good { background: var(--good-bg); }
 .slot.warn { background: var(--warn-bg); }
