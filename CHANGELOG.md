@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.2.0 (not released yet)
 
 - Better plans for tight schools. The planner weighs every possible time of a lesson, moves up to three more lessons out of the way, clears whole afternoons for the new afternoon rule, and tries different settings in searches that run side by side.
 - Five new rules: last lesson of the day, side by side, on the same day, at most so many at the same time, and at most so many at certain times.
