@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMove, checkPlan, demoSchool, describeFinding, diagnose, locales, moveOptions, parseSchool, SchoolFormatError, stringifySchool } from '../src/index.js';
+import { applyMove, checkPlan, demoSchool, describeFinding, diagnose, importUntis, locales, moveOptions, parseSchool, SchoolFormatError, schoolProblems, stringifySchool } from '../src/index.js';
 import { at, tiny } from './helpers.js';
 
 describe('checkPlan', () => {
@@ -25,6 +25,17 @@ describe('checkPlan', () => {
 describe('diagnose', () => {
   const codes = (s: ReturnType<typeof tiny>): string[] => [...new Set(diagnose(s).map((f) => f.code))];
 
+  it('has the example school in every language, with the same lessons', () => {
+    const plain = demoSchool();
+    for (const m of Object.values(locales)) {
+      const school = demoSchool(m);
+      expect(schoolProblems(school)).toEqual([]);
+      expect([school.lessons, school.rules]).toEqual([plain.lessons, plain.rules]);
+      expect(school.days.map((d) => d.name)).toEqual(m.weekdays.slice(0, 5));
+      expect(JSON.stringify(school)).not.toMatch(/undefined|\{n\}/);
+    }
+    expect(demoSchool(locales.de).subjects[0]!.name).toBe('Mathematik');
+  });
   it('has nothing to say about a school that works', () => expect(diagnose(demoSchool())).toEqual([]));
   it('finds a teacher with too many lessons', () => {
     const school = tiny([{ blocks: [1, 1, 1] }], [], 1, 2);
@@ -98,5 +109,29 @@ describe('files', () => {
     school.lessons[0]!.teacherIds = ['ghost'];
     school.plan = [at(school.lessons[1]!.id, 9, 0)];
     expect(() => parseSchool(stringifySchool(school))).toThrow(/ghost[\s\S]*outside the week/);
+  });
+});
+
+describe('files from others', () => {
+  const problemsAfter = (change: (s: any) => void): string[] => {
+    const s = JSON.parse(stringifySchool(demoSchool()));
+    change(s);
+    return schoolProblems(s);
+  };
+  it('refuses names that are not text, which the app could not show', () => {
+    expect(problemsAfter(() => {})).toEqual([]);
+    for (const change of [
+      (s: any) => (s.periods[0].name = { a: 1 }), (s: any) => delete s.days[0].name, (s: any) => (s.periods[0].start = 8),
+      (s: any) => (s.subjects[0].name = ['x']), (s: any) => (s.subjects[0].color = {}), (s: any) => (s.teachers[0].short = {}),
+      (s: any) => (s.classes.find((c: any) => c.groups).groups[0].name = {}), (s: any) => (s.termStart = {}),
+      (s: any) => (s.rules[0].on = { classIds: 7 }), (s: any) => (s.absences = [{ id: 'a', kind: 7, refId: 'x', from: '2027-01-04', to: '2027-01-04' }]),
+    ]) expect(problemsAfter(change)).not.toEqual([]);
+  });
+  it('refuses a week too long to show', () => {
+    expect(problemsAfter((s) => (s.periods = Array.from({ length: 100_000 }, () => ({ name: 'x' }))))).toEqual(['there are more than 200 periods']);
+  });
+  it('stops at a wild number in an Untis file', () => {
+    expect(() => importUntis([{ name: 'GPU001.TXT', text: '1,"7a","AB","MA","R1",1,100000' }])).toThrow(/period outside/);
+    expect(() => importUntis([{ name: 'GPU002.TXT', text: '1,100000,,,"7a","AB","MA","R1"' }])).toThrow(/more than 200/);
   });
 });

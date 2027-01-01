@@ -63,4 +63,15 @@ export const de: Messages = {
     duties: 'Pausenaufsicht', afterPeriod: 'nach Lektion {period}', beforeSchool: 'vor Schulbeginn', periodsAWeek: 'Lektionen pro Woche', target: 'Pensum', difference: 'Differenz',
     gaps: 'Zwischenstunden', days: 'Tage', covered: 'Vertreten für andere', missed: 'Von anderen vertreten',
   },
+  newSchool: 'Neue Schule',
+  untisImport: 'Untis-Import',
+  weekdays: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+  demo: {
+    name: 'Schule Lindenhof', group: 'Gruppe {n}', room: 'Zimmer {n}', yard: 'Pausenplatz', hall: 'Eingangshalle', canteen: 'Mensa',
+    subjects: {
+      mathematics: 'Mathematik', german: 'Deutsch', french: 'Französisch', latin: 'Latein', english: 'Englisch', biology: 'Biologie', physics: 'Physik', chemistry: 'Chemie',
+      history: 'Geschichte', geography: 'Geografie', music: 'Musik', art: 'Gestalten', sports: 'Sport', computing: 'Informatik', workshop: 'Werken', choir: 'Chor',
+    },
+    rooms: { lab: ['Labor {n}', 'Lab {n}'], music: ['Musikzimmer', 'Musik'], art: ['Gestaltungsraum', 'Gest'], gym: ['Turnhalle', 'TH'], it: ['Informatikzimmer', 'Inf'], workshop: ['Werkraum', 'Werk'] },
+  },
 };

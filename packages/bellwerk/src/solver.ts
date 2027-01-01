@@ -1,6 +1,7 @@
 import { compile, type Activity, type Compiled } from './compile.js';
 import { buildEvaluators, REQUIRED_FACTOR, type EvaluatorSet } from './evaluate.js';
 import type { Placement, School } from './model.js';
+import { resolveParams } from './rules/index.js';
 import { State } from './state.js';
 
 /**
@@ -106,8 +107,8 @@ export class Solver {
   private readonly perClash: number;
 
   private readonly movable: number[];
-  /** Evaluators of the "at most so many days" rule. */
-  private readonly dayRules: number[];
+  /** Evaluators of the "at most so many days" rules, and the period from which a day counts. */
+  private readonly dayRules: { e: number; from: number }[];
   private readonly unplaced: number[] = [];
   private readonly unplacedAt: Int32Array;
   private readonly weight: Float64Array;
@@ -161,7 +162,10 @@ export class Solver {
     if (options.keepPlan) this.loadFree(school.plan);
     this.movable = this.c.activities.filter((a) => a.lockedStart < 0 && a.starts.length > 0).map((a) => a.index);
     for (const a of this.c.activities) if (this.state.start[a.index]! < 0) this.park(a.index);
-    this.dayRules = this.evals.list.flatMap((e, i) => (e.rule.type === 'teacher.maxDays' ? [i] : []));
+    this.dayRules = this.evals.list.flatMap(({ rule, instance }, e) => {
+      if (rule.type === 'teacher.maxDays') return [{ e, from: 0 }];
+      return rule.type === 'teacher.maxAfternoons' ? [{ e, from: resolveParams(rule, instance.params, school).from as number }] : [];
+    });
     this.recount();
     this.best = { start: this.state.start.slice(), room: this.state.room.slice(), score: this.score() };
   }
@@ -667,16 +671,22 @@ export class Solver {
     for (const o of homeless) this.park(o);
   }
 
-  /** Clears one day for a teacher who should work fewer days. Single moves rarely get there. */
+  /** Clears one day, or its afternoon, for a teacher who should work fewer of them. Single moves rarely get there. */
   private clearDayStep(temperature: number): void {
-    const wanted = this.dayRules[Math.floor(this.rand() * this.dayRules.length)]!;
-    if (!(this.cost[wanted]! > 0)) return;
-    const { resource } = this.evals.list[wanted]!;
+    const { e, from } = this.dayRules[Math.floor(this.rand() * this.dayRules.length)]!;
+    if (!(this.cost[e]! > 0)) return;
+    const { resource } = this.evals.list[e]!;
     const { days, periods, slots, activities } = this.c;
+    const week = resource * slots;
+    const used = (d: number): number => {
+      let n = 0;
+      for (let p = from; p < periods; p++) if (this.state.busy[week + d * periods + p]) n++;
+      return n;
+    };
     let day = -1;
     let lightest = Infinity;
     for (let d = 0; d < days; d++) {
-      const n = this.state.dayCount(resource, d) * (1 + this.rand());
+      const n = used(d) * (1 + this.rand());
       if (n > 0 && n < lightest) {
         lightest = n;
         day = d;
@@ -684,8 +694,8 @@ export class Solver {
     }
     if (day < 0) return;
     const moving = new Set<number>();
-    for (let p = 0; p < periods; p++) {
-      const a = this.state.busy[resource * slots + day * periods + p]! - 1;
+    for (let p = from; p < periods; p++) {
+      const a = this.state.busy[week + day * periods + p]! - 1;
       if (a >= 0) moving.add(a);
     }
     if ([...moving].some((a) => activities[a]!.lockedStart >= 0)) return;
@@ -699,12 +709,12 @@ export class Solver {
       const a = activities[index]!;
       let bestSlot = -1;
       let fewest = 3.5;
-      const from = Math.floor(this.rand() * a.starts.length);
+      const offset = Math.floor(this.rand() * a.starts.length);
       for (let i = 0; i < a.starts.length && fewest > 0.5; i++) {
-        const s = a.starts[(from + i) % a.starts.length]!;
+        const s = a.starts[(offset + i) % a.starts.length]!;
         const d = Math.floor(s / periods);
         // Staying inside the other working days is the whole point.
-        if (d === day || !this.state.dayCount(resource, d)) continue;
+        if ((s % periods) + a.length > from && (d === day || !used(d))) continue;
         if (!this.probe(a, s) || this.clash.some((o) => moving.has(o))) continue;
         const v = this.clash.length + this.rand() * 0.5;
         if (v < fewest) {

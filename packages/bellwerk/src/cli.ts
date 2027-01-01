@@ -36,6 +36,9 @@ Options
       --json            print results as JSON
 `;
 
+/** Names come from files of other people, and must not be able to control the terminal. */
+const plain = (text: string): string => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '?');
+
 class Stop extends Error {}
 const fail = (message: string): never => {
   throw new Stop(message);
@@ -47,17 +50,17 @@ function read(path: string | undefined): bw.School {
   return bw.parseSchool(readFileSync(path, 'utf8'));
 }
 
-function importAny(path: string | undefined): bw.ImportResult {
+function importAny(path: string | undefined, m: bw.Messages): bw.ImportResult {
   if (!path || !existsSync(path)) return fail(`${path ?? 'The file to import'} does not exist`);
   const text = (p: string): string => bw.decodeText(readFileSync(p));
   if (statSync(path).isDirectory()) {
     const files = readdirSync(path).filter(bw.isUntisFile);
     if (!files.length) return fail('There are no GPU…TXT files in this folder');
-    return bw.importUntis(files.map((name) => ({ name, text: text(join(path, name)) })));
+    return bw.importUntis(files.map((name) => ({ name, text: text(join(path, name)) })), m);
   }
-  if (bw.isUntisFile(path)) return bw.importUntis([{ name: basename(path), text: text(path) }]);
+  if (bw.isUntisFile(path)) return bw.importUntis([{ name: basename(path), text: text(path) }], m);
   if (extname(path).toLowerCase() === '.fet') return bw.importFet(text(path));
-  if (/\.(csv|tsv|txt)$/i.test(path)) return bw.importLessonCsv(text(path));
+  if (/\.(csv|tsv|txt)$/i.test(path)) return bw.importLessonCsv(text(path), bw.emptySchool(m.newSchool, m.weekdays));
   return fail('Only .fet, .csv and GPU…TXT files can be imported');
 }
 
@@ -72,8 +75,8 @@ async function main(argv: string[]): Promise<number> {
     },
   });
   const [command, file] = positionals;
-  const say = (text: string): void => void process.stdout.write(text + '\n');
-  const status = (text: string): void => void process.stderr.write(text);
+  const say = (text: string): void => void process.stdout.write(plain(text) + '\n');
+  const status = (text: string): void => void process.stderr.write(plain(text));
   if (o.version) {
     say((JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version);
     return 0;
@@ -99,13 +102,13 @@ async function main(argv: string[]): Promise<number> {
 
   switch (command) {
     case 'demo':
-      write(bw.stringifySchool(bw.demoSchool()));
+      write(bw.stringifySchool(bw.demoSchool(m)));
       return 0;
     case 'template':
       write(bw.lessonTemplate());
       return 0;
     case 'import': {
-      const { school, notes } = importAny(file);
+      const { school, notes } = importAny(file, m);
       write(bw.stringifySchool(school));
       status(`${school.classes.length} classes, ${school.teachers.length} teachers, ${school.rooms.length} rooms, ${school.lessons.length} lessons, ${school.rules.length} rules\n`);
       for (const n of notes) status(`  ${n.level}: ${n.what}${n.count > 1 ? ` (${n.count} times)` : ''}\n`);
@@ -226,7 +229,7 @@ main(process.argv.slice(2)).then(
   (e: unknown) => {
     // Only bugs deserve a stack trace.
     const known = e instanceof Stop || e instanceof bw.SchoolFormatError || (e instanceof Error && (!!(e as NodeJS.ErrnoException).code || e.constructor === Error));
-    process.stderr.write(`${known ? (e as Error).message : (e as Error).stack}\n`);
+    process.stderr.write(plain(`${known ? (e as Error).message : (e as Error).stack}\n`));
     process.exitCode = 2;
   },
 );

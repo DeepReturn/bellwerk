@@ -156,4 +156,19 @@ describe('tight schools', () => {
   it.each([3, 4])('fills a full week with double lessons, seed %i', (seed) => {
     expect(plan(full(8, 15, 2), 60_000, seed)).toMatchObject({ unplaced: 0, required: 0 });
   });
+  it('keeps afternoons free for every teacher', () => {
+    const s = full(6, 14, 0);
+    s.periods = Array.from({ length: 8 }, (_, i) => ({ name: String(i + 1) }));
+    for (const l of s.lessons) l.blocks = [1, 1, 1, 1, 1];
+    s.rules = [
+      { id: 'afternoons', type: 'teacher.maxAfternoons', required: true, params: { from: 5, max: 2 } },
+      { id: 'full', type: 'class.noGaps', required: true, params: { max: 0 } },
+    ];
+    const solution = plan(s, 20_000, 1);
+    expect(solution).toMatchObject({ unplaced: 0, required: 0 });
+    for (const t of s.teachers) {
+      const days = solution.plan.filter((p) => p.period >= 5 && s.lessons.find((l) => l.id === p.lessonId)!.teacherIds.includes(t.id)).map((p) => p.day);
+      expect(new Set(days).size).toBeLessThanOrEqual(2);
+    }
+  });
 });

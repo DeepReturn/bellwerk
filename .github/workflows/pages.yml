@@ -8,14 +8,9 @@ concurrency:
   group: pages
 permissions:
   contents: read
-  pages: write
-  id-token: write
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -29,5 +24,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: apps/web/dist
+  # A job of its own, because GitHub sometimes can't find a file that was uploaded a moment ago.
+  deploy:
+    needs: build
+    # Only this job may publish. The build runs code from npm packages.
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v5

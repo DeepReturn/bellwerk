@@ -130,18 +130,85 @@ await Promise.all([
     if (shots) await page.screenshot({ path: `${shots}/staff.png` });
   }),
   ...[
-    ['fr', 'Ouvrir l’école d’exemple', ['École', 'Règles', 'Surveillance', 'Remplacements', 'Personnel', 'Fichiers']],
-    ['it', 'Apri la scuola di esempio', ['Scuola', 'Regole', 'Sorveglianza', 'Sostituzioni', 'Personale', 'File']],
-  ].map(([language, open, pages]) =>
+    ['fr', 'Ouvrir l’école d’exemple', 'Lundi', ['École', 'Règles', 'Surveillance', 'Remplacements', 'Personnel', 'Fichiers']],
+    ['it', 'Apri la scuola di esempio', 'Lunedì', ['Scuola', 'Regole', 'Sorveglianza', 'Sostituzioni', 'Personale', 'File']],
+  ].map(([language, open, monday, pages]) =>
     test(`speaks "${language}" on every page`, async (page) => {
       await page.getByLabel('Language').selectOption(language);
       await page.getByRole('button', { name: open }).click();
+      await page.getByText(monday, { exact: true }).first().waitFor();
       for (const name of pages) {
         await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
         assert.doesNotMatch(await page.locator('main').innerText(), /undefined|\{\w+\}/);
       }
     }),
   ),
+  test('shows recurring break duties only in the selected teacher timetable', async (page) => {
+    // No personal data: a small school with duties before, between and after lessons.
+    const school = {
+      format: 'bellwerk', version: 1, name: 'Duty fixture',
+      days: [{ name: 'Monday', weekday: 1 }, { name: 'Tuesday', weekday: 2 }],
+      periods: [{ name: '1', start: '08:00', end: '08:45', breakAfter: true }, { name: '2', start: '09:00', end: '09:45' }, { name: '3', start: '09:45', end: '10:30' }],
+      teachers: [{ id: 'a', name: 'Teacher A' }, { id: 'b', name: 'Teacher B' }, { id: 'c', name: 'Teacher C' }],
+      classes: [{ id: 'class', name: 'Class 1' }], rooms: [{ id: 'room', name: 'Room 1' }],
+      subjects: [{ id: 'math', name: 'Math' }],
+      lessons: [
+        { id: 'first', subjectId: 'math', teacherIds: ['a'], audience: [{ classId: 'class' }], blocks: [1], roomIds: ['room'], week: 'A' },
+        { id: 'double', subjectId: 'math', teacherIds: ['a'], audience: [{ classId: 'class' }], blocks: [2], roomIds: ['room'] },
+      ],
+      plan: [{ lessonId: 'first', block: 0, day: 0, period: 0, roomId: 'room' }, { lessonId: 'double', block: 0, day: 0, period: 1, roomId: 'room' }],
+      rules: [],
+      dutyPosts: [
+        { id: 'gate', name: 'Gate', after: -1 },
+        { id: 'hall', name: 'Hall', after: 0 },
+        { id: 'yard', name: 'Yard', after: 0 },
+        { id: 'last', name: 'Library', after: 2 },
+        { id: 'other', name: 'Office', after: 0 },
+      ],
+      duties: [
+        { teacherId: 'a', postId: 'gate', day: 0 },
+        { teacherId: 'a', postId: 'hall', day: 0 },
+        { teacherId: 'a', postId: 'yard', day: 0 },
+        { teacherId: 'a', postId: 'last', day: 1 },
+        { teacherId: 'b', postId: 'other', day: 0 },
+      ],
+    };
+    await page.addInitScript((fixture) => localStorage.setItem('bellwerk.school', JSON.stringify(fixture)), school);
+    await page.reload();
+    const markers = page.locator('.duty-markers');
+    assert.equal(await markers.count(), 0);
+    await page.getByRole('tab', { name: 'Teachers' }).click();
+    assert.deepEqual(await markers.locator('li').allTextContents(), ['Break duty: Gate', 'Break duty: Hall', 'Break duty: Yard', 'Break duty: Library']);
+    const breakRow = markers.filter({ hasText: 'Hall' });
+    const first = await page.locator('.stack .card').first().boundingBox();
+    const duty = await breakRow.boundingBox();
+    const second = await page.locator('.stack .card').last().boundingBox();
+    assert.ok(first.y + first.height <= duty.y && duty.y + duty.height <= second.y, 'duty must fit between lesson cards');
+    const before = await markers.filter({ hasText: 'Gate' }).boundingBox();
+    const after = await markers.filter({ hasText: 'Library' }).boundingBox();
+    assert.ok(before.y + before.height <= first.y && second.y + second.height <= after.y);
+    if (shots) await page.screenshot({ path: `${shots}/teacher-duties.png` });
+    await page.locator('.stack .card').last().click();
+    await page.getByRole('button', { name: 'Take out' }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    assert.equal(await markers.locator('li').count(), 4);
+    if (shots) await page.screenshot({ path: `${shots}/teacher-duties-mobile.png` });
+    await page.setViewportSize({ width: 1360, height: 860 });
+    await page.getByRole('button', { name: 'Week B' }).click();
+    assert.equal(await markers.locator('li').count(), 4);
+    assert.equal(await page.locator('.stack .card').count(), 1);
+    await page.getByRole('button', { name: 'Teacher B' }).click();
+    assert.deepEqual(await markers.locator('li').allTextContents(), ['Break duty: Office']);
+    await page.getByRole('button', { name: 'Teacher C' }).click();
+    assert.equal(await markers.count(), 0);
+    await page.getByRole('button', { name: 'Teacher B' }).click();
+    await page.getByRole('tab', { name: 'Rooms' }).click();
+    assert.equal(await markers.count(), 0);
+    await page.getByRole('tab', { name: 'Teachers' }).click();
+    assert.deepEqual(await markers.locator('li').allTextContents(), ['Break duty: Office']);
+  }),
   test('builds a small school by hand', async (page) => {
     await page.getByRole('button', { name: 'Start empty' }).click();
     const list = page.locator('.side .list');
@@ -156,6 +223,8 @@ await Promise.all([
     await page.getByRole('button', { name: 'Monday 1, blocked' }).waitFor();
     await list.getByRole('button', { name: 'Lessons' }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByLabel('Periods per week').fill('1x2');
+    await page.getByText('1x2', { exact: true }).waitFor();
     await page.getByLabel('Periods per week').fill('2+1+1');
     for (const name of ['1a', 'Ann', 'R1']) await page.locator('.pick-list').getByText(name, { exact: true }).click();
     await page.getByRole('button', { name: 'Plan timetable' }).click();
@@ -170,6 +239,8 @@ await Promise.all([
   test('imports Untis and FET files, reports errors and exports', async (page) => {
     await page.locator('input[type=file]').setInputFiles({ name: 'broken.fet', mimeType: 'text/xml', buffer: Buffer.from('<fet>') });
     await page.getByRole('alert').waitFor();
+    await page.locator('input[type=file]').setInputFiles({ name: 'lessons.xlsx', mimeType: 'application/zip', buffer: Buffer.from('PK') });
+    await page.getByRole('alert').filter({ hasText: 'save the table as CSV' }).waitFor();
     await page.locator('input[type=file]').setInputFiles([
       { name: 'GPU002.TXT', mimeType: 'text/plain', buffer: Buffer.from('1,3,3,3,"7a","M\xfcL","Ma","101"\r\n', 'latin1') },
       { name: 'GPU001.TXT', mimeType: 'text/plain', buffer: Buffer.from('1,"7a","M\xfcL","Ma","101",1,1\r\n1,"7a","M\xfcL","Ma","101",2,1\r\n1,"7a","M\xfcL","Ma","101",3,1\r\n', 'latin1') },
@@ -185,6 +256,10 @@ await Promise.all([
     await page.getByRole('button', { name: 'Stundenplan berechnen' }).waitFor();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `page is ${overflow}px too wide`);
+    for (const width of [1360, 900]) {
+      await page.setViewportSize({ width, height: 860 });
+      assert.ok(await page.getByRole('tablist').evaluate((x) => x.scrollWidth <= x.clientWidth), `tabs are cut off at ${width}px`);
+    }
   }, { viewport: { width: 390, height: 844 } }),
   test('runs from the single file without a server', planDemo, { address: new URL('../dist/bellwerk.html', import.meta.url).href, offline: true }),
 ]);

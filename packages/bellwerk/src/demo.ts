@@ -1,3 +1,4 @@
+import { en, type Messages } from './locales/en.js';
 import { emptySchool, type Lesson, type RuleInstance, type School } from './model.js';
 
 const COLORS: Record<string, string> = {
@@ -26,16 +27,25 @@ const TEACHERS: [name: string, short: string, subjects: string[]][] = [
   ['Sara Wyss', 'WYS', ['History', 'Geography']],
 ];
 
-/** A made-up school with 9 classes, for the demo, the docs and the tests. */
-export function demoSchool(): School {
-  const school = emptySchool('Lindenhof School');
+/** A made-up school with 9 classes, for the demo, the docs and the tests. Its names come in the language of `m`. */
+export function demoSchool(m: Messages = en): School {
+  const { demo } = m;
+  const numbered = (text: string, n: number): string => text.replace('{n}', String(n));
+  const named = (key: string, n = 0): { name: string; short: string } => {
+    const [name, short] = demo.rooms[key]!;
+    return { name: numbered(name, n), short: numbered(short, n) };
+  };
+  const school = emptySchool(demo.name, m.weekdays);
   const times = ['07:45', '08:35', '09:40', '10:30', '11:20', '12:10', '13:30', '14:20', '15:20'];
   const end = (t: string): string => {
     const m = Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) + 45;
     return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   };
   school.periods = times.map((start, i) => ({ name: String(i + 1), start, end: end(start), ...(i === 1 || i === 5 || i === 7 ? { breakAfter: true } : {}) }));
-  school.subjects = Object.entries(COLORS).map(([name, color]) => ({ id: name.toLowerCase(), name, short: name.slice(0, 3), color }));
+  school.subjects = Object.entries(COLORS).map(([key, color]) => {
+    const name = demo.subjects[key.toLowerCase()]!;
+    return { id: key.toLowerCase(), name, short: name.slice(0, 3), color };
+  });
   school.teachers = TEACHERS.map(([name, short, subjects]) => ({ id: short.toLowerCase(), name, short, subjectIds: subjects.map((s) => s.toLowerCase()) }));
   const teacher = (id: string): School['teachers'][number] => school.teachers.find((t) => t.id === id)!;
   const day = (d: number, from = 0, to = 8): [number, number][] => Array.from({ length: to - from + 1 }, (_, i) => [d, from + i]);
@@ -45,14 +55,14 @@ export function demoSchool(): School {
   teacher('wys').blocked = [...day(1, 6), ...day(3, 6)];
 
   school.rooms = [
-    ...Array.from({ length: 9 }, (_, i) => ({ id: `r${i + 1}`, name: `Room ${101 + i}`, short: String(101 + i), capacity: 26 })),
-    { id: 'lab1', name: 'Science lab 1', short: 'Lab 1', capacity: 24 },
-    { id: 'lab2', name: 'Science lab 2', short: 'Lab 2', capacity: 24 },
-    { id: 'music', name: 'Music room', short: 'Music', capacity: 60 },
-    { id: 'art', name: 'Art room', short: 'Art', capacity: 24 },
-    { id: 'gym', name: 'Sports hall', short: 'Gym', capacity: 60 },
-    { id: 'it', name: 'Computer room', short: 'IT', capacity: 24 },
-    { id: 'workshop', name: 'Workshop', short: 'Shop', capacity: 14 },
+    ...Array.from({ length: 9 }, (_, i) => ({ id: `r${i + 1}`, name: numbered(demo.room, 101 + i), short: String(101 + i), capacity: 26 })),
+    { id: 'lab1', ...named('lab', 1), capacity: 24 },
+    { id: 'lab2', ...named('lab', 2), capacity: 24 },
+    { id: 'music', ...named('music'), capacity: 60 },
+    { id: 'art', ...named('art'), capacity: 24 },
+    { id: 'gym', ...named('gym'), capacity: 60 },
+    { id: 'it', ...named('it'), capacity: 24 },
+    { id: 'workshop', ...named('workshop'), capacity: 14 },
   ];
   const names = ['7a', '7b', '7c', '8a', '8b', '8c', '9a', '9b', '9c'];
   school.classes = names.map((name, i) => ({
@@ -62,10 +72,10 @@ export function demoSchool(): School {
     homeRoomId: `r${i + 1}`,
     blocked: [[2, 6], [2, 7], [2, 8]],
     groups: [
-      { id: `${name}-fr`, name: 'French', division: 'language' },
-      { id: `${name}-la`, name: 'Latin', division: 'language' },
-      { id: `${name}-g1`, name: 'Group 1', division: 'half' },
-      { id: `${name}-g2`, name: 'Group 2', division: 'half' },
+      { id: `${name}-fr`, name: demo.subjects.french!, division: 'language' },
+      { id: `${name}-la`, name: demo.subjects.latin!, division: 'language' },
+      { id: `${name}-g1`, name: numbered(demo.group, 1), division: 'half' },
+      { id: `${name}-g2`, name: numbered(demo.group, 2), division: 'half' },
     ],
   }));
 
@@ -129,9 +139,9 @@ export function demoSchool(): School {
     ...rules,
   ];
   school.dutyPosts = [
-    { id: 'yard', name: 'School yard', after: 1, people: 2 },
-    { id: 'hall', name: 'Entrance hall', after: 1 },
-    { id: 'canteen', name: 'Canteen', after: 5, days: [0, 1, 3, 4] },
+    { id: 'yard', name: demo.yard, after: 1, people: 2 },
+    { id: 'hall', name: demo.hall, after: 1 },
+    { id: 'canteen', name: demo.canteen, after: 5, days: [0, 1, 3, 4] },
   ];
   const parts: Record<string, number> = { fre: 15, kel: 30, mos: 16, sut: 17, rot: 24, ste: 17, wys: 17, zau: 24, lan: 12 };
   for (const t of school.teachers) if (parts[t.id]) t.target = parts[t.id]!;

@@ -62,5 +62,19 @@ export const en = {
     duties: 'Break duty', afterPeriod: 'after period {period}', beforeSchool: 'before school', periodsAWeek: 'Periods a week', target: 'Target', difference: 'Difference',
     gaps: 'Free periods', days: 'Days', covered: 'Taught for others', missed: 'Taught by others',
   },
+  newSchool: 'New school',
+  untisImport: 'Untis import',
+  weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+  /** The example school. */
+  demo: {
+    name: 'Lindenhof School', group: 'Group {n}', room: 'Room {n}', yard: 'School yard', hall: 'Entrance hall', canteen: 'Canteen',
+    // The first language of the school comes under "german", the one next to Latin under "french".
+    subjects: {
+      mathematics: 'Mathematics', german: 'German', french: 'French', latin: 'Latin', english: 'English', biology: 'Biology', physics: 'Physics', chemistry: 'Chemistry',
+      history: 'History', geography: 'Geography', music: 'Music', art: 'Art', sports: 'Sports', computing: 'Computing', workshop: 'Workshop', choir: 'Choir',
+    } as Record<string, string>,
+    /** Name and short name. */
+    rooms: { lab: ['Science lab {n}', 'Lab {n}'], music: ['Music room', 'Music'], art: ['Art room', 'Art'], gym: ['Sports hall', 'Gym'], it: ['Computer room', 'IT'], workshop: ['Workshop', 'Shop'] } as Record<string, [name: string, short: string]>,
+  },
 };
 export type Messages = typeof en;
