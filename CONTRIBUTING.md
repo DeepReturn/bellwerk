@@ -2,6 +2,10 @@
 
 Thank you for helping. You don't have to write code: a description of a rule your school needs, or a file that imports wrongly, is a real contribution. Remove real names of students and teachers before you attach a file.
 
+## Try it with your school
+
+The most useful report comes from someone who plans a real timetable. Import your file (FET, Untis text files or a table), press **Plan timetable**, and [tell us](https://github.com/DeepReturn/bellwerk/issues/new) how many lessons and teachers you have, what was left open, which rule was missing, and what was hard to find.
+
 ## Set up
 
 ```sh
@@ -53,6 +57,8 @@ That is all. The planner, the checks, the command line and the app pick it up fr
 ## Add a language
 
 Copy `en.ts` in [`locales`](packages/bellwerk/src/locales) and add it to `index.ts` there. Then copy `en.ts` in the app's [`texts`](apps/web/src/texts) and add it to [`i18n.ts`](apps/web/src/i18n.ts). The type checker and the tests name every text that is missing.
+
+The French and Italian texts were not written by native speakers. If you work at a school that speaks one of these languages, corrections to `fr.ts` and `it.ts` are welcome. Say where you are from, because words differ between countries.
 
 ## Pull requests
 

@@ -16,7 +16,7 @@ Bellwerk is an open source alternative to timetabling programs such as Untis. En
 - **Gives it back.** Printable pages, CSV, calendars (.ics), Untis GPU001 and an open JSON format.
 - **English, German, French and Italian.** Another language is one file per package.
 
-> **This is an early version.** No school has planned a real year with it yet. Check a plan before you use it, and please report what doesn't fit your school.
+> **This is an early version.** No school has planned a real year with it yet. Check a plan before you use it, and [tell us what doesn't fit your school](CONTRIBUTING.md#try-it-with-your-school).
 
 ![Substitutions with ranked proposals](docs/substitutions.png)
 
