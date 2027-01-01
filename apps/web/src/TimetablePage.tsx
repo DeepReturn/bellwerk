@@ -1,5 +1,5 @@
 import {
-  applyMove, audienceLabel, byId, cellsFor, describeFinding, describeRule, lessonLabel, moveOptions, placementKey, roomsFor, ruleTitle,
+  applyMove, audienceLabel, breakName, byId, cellsFor, describeFinding, describeRule, lessonLabel, moveOptions, placementKey, roomsFor, ruleTitle,
   type Cell, type Finding, type MoveOption, type PlanCheck, type School, type ViewKind,
 } from 'bellwerk';
 import { useEffect, useMemo, useState } from 'react';
@@ -33,6 +33,35 @@ export function TimetablePage({ school, check, findings }: Props) {
   const twoWeeks = school.lessons.some((l) => l.week);
   const cells = useMemo(() => (current ? cellsFor(school, kind, current.id).filter((c) => !week || !c.week || c.week === week) : []), [school, kind, current, week]);
   const lessons = useMemo(() => byId(school.lessons), [school.lessons]);
+  // Duties are recurring teacher assignments, independent of lesson week A/B.
+  const duties = new Map<number, Map<number, string[]>>();
+  if (kind === 'teacher' && current) {
+    const posts = byId(school.dutyPosts ?? []);
+    for (const duty of school.duties ?? []) {
+      const post = posts.get(duty.postId);
+      if (duty.teacherId !== current.id || !post) continue;
+      let days = duties.get(post.after);
+      if (!days) duties.set(post.after, (days = new Map()));
+      let names = days.get(duty.day);
+      if (!names) days.set(duty.day, (names = []));
+      names.push(post.name || t.duties);
+    }
+  }
+  const rows = ['auto'];
+  const periodRows: number[] = [];
+  const dutyRows = new Map<number, number>();
+  const addDutyRow = (after: number) => {
+    if (!duties.has(after)) return;
+    dutyRows.set(after, rows.length + 1);
+    rows.push('minmax(26px, auto)');
+  };
+  addDutyRow(-1);
+  for (let pi = 0; pi < school.periods.length; pi++) {
+    periodRows.push(rows.length + 1);
+    rows.push('56px');
+    addDutyRow(pi);
+  }
+
 
   const pickedLesson = picked ? lessons.get(picked.lessonId) : undefined;
   const valid = !!pickedLesson && picked!.block < pickedLesson.blocks.length;
@@ -128,7 +157,7 @@ export function TimetablePage({ school, check, findings }: Props) {
     );
   };
 
-  if (!school.lessons.length) return <p className="empty">{t.noLessons}</p>;
+  if (!school.lessons.length && !school.duties?.length) return <p className="empty">{t.noLessons}</p>;
 
   return (
     <div className="split">
@@ -168,11 +197,11 @@ export function TimetablePage({ school, check, findings }: Props) {
           )}
         </div>
         <div className="grid-scroll">
-          <div className="grid" style={{ gridTemplateColumns: `72px repeat(${school.days.length}, minmax(118px, 1fr))` }}>
+          <div className="grid" style={{ gridTemplateColumns: `72px repeat(${school.days.length}, minmax(118px, 1fr))`, gridTemplateRows: rows.join(' ') }}>
             <div className="corner" />
             {school.days.map((d, i) => <div key={i} className="day">{d.name}</div>)}
             {school.periods.map((p, pi) => (
-              <div key={pi} className="period" style={{ gridRow: pi + 2, gridColumn: 1 }}>
+              <div key={pi} className="period" style={{ gridRow: periodRows[pi], gridColumn: 1 }}>
                 <b>{p.name}</b>
                 {p.start && <small>{p.start}</small>}
               </div>
@@ -187,7 +216,7 @@ export function TimetablePage({ school, check, findings }: Props) {
                   <div
                     key={key}
                     className={`slot${blocked ? ' blocked' : ''}${v ? ` ${v.tone}` : ''}${p.breakAfter ? ' break' : ''}`}
-                    style={{ gridRow: pi + 2, gridColumn: di + 2 }}
+                    style={{ gridRow: periodRows[pi], gridColumn: di + 2 }}
                     onDragOver={(e) => { if (option) { e.preventDefault(); setHover(key); } }}
                     onDrop={(e) => { e.preventDefault(); if (option) move(option); }}
                     onMouseEnter={() => option && setHover(key)}
@@ -199,10 +228,25 @@ export function TimetablePage({ school, check, findings }: Props) {
                 );
               }),
             )}
+            {Array.from(dutyRows, ([after, row]) => (
+              <div key={`duty-label-${after}`} className="duty-time" style={{ gridRow: row, gridColumn: 1 }} title={t.duties}>{breakName(school, after, m)}</div>
+            ))}
+            {Array.from(dutyRows, ([after, row]) => school.days.map((day, di) => {
+              const names = duties.get(after)?.get(di);
+              return (
+                <div key={`duty-${after}-${di}`} className="duty-cell" style={{ gridRow: row, gridColumn: di + 2 }}>
+                  {!!names?.length && (
+                    <ul className="duty-markers" aria-label={`${day.name}, ${breakName(school, after, m)}: ${t.duties}`}>
+                      {names.map((name, i) => <li key={i}><span className="duty-label">{t.duties}: </span>{name}</li>)}
+                    </ul>
+                  )}
+                </div>
+              );
+            }))}
             {school.days.map((_, di) => packDay(cells.filter((c) => c.day === di)).map(({ from, to, lanes }) => (
-              <div key={`${di}-${from}`} className={`stack${picked ? ' picking' : ''}`} style={{ gridColumn: di + 2, gridRow: `${from + 2} / ${to + 2}`, gridTemplateRows: `repeat(${to - from}, 1fr)`, gridTemplateColumns: `repeat(${lanes.length}, 1fr)` }}>
+              <div key={`${di}-${from}`} className={`stack${picked ? ' picking' : ''}`} style={{ gridColumn: di + 2, gridRow: `${periodRows[from]} / ${periodRows[to - 1]! + 1}`, gridTemplateRows: dutyRows.size ? 'subgrid' : `repeat(${to - from}, 1fr)`, gridTemplateColumns: `repeat(${lanes.length}, 1fr)` }}>
                 {lanes.flatMap((lane, li) => lane.map((c) => (
-                  <div key={placementKey(c)} style={{ gridColumn: li + 1, gridRow: `${c.period - from + 1} / span ${c.length}` }}>{card(c)}</div>
+                  <div key={placementKey(c)} style={{ gridColumn: li + 1, gridRow: `${periodRows[c.period]! - periodRows[from]! + 1} / ${periodRows[c.period + c.length - 1]! - periodRows[from]! + 2}` }}>{card(c)}</div>
                 )))}
               </div>
             )))}
