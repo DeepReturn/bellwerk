@@ -1,5 +1,10 @@
 # Changelog
 
+## Not released yet
+
+- School holidays can be entered next to the term dates. Calendars, substitutions and break duties leave them out.
+- Blocked times of one class or teacher can be added to all others with one click, for example for a free Wednesday afternoon.
+
 ## 0.2.0 (2027-01-01)
 
 - Better plans for tight schools. The planner weighs every possible time of a lesson, moves up to three more lessons out of the way, clears whole afternoons for the new afternoon rule, and tries different settings in searches that run side by side.

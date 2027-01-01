@@ -235,7 +235,7 @@ await Promise.all([
     const row = (i) => page.locator('.rows > li').nth(i);
     await row(0).getByRole('button', { name: 'Details' }).click();
     await row(0).getByRole('button', { name: 'Wednesday 6, free' }).click();
-    await row(0).getByRole('button', { name: 'Apply to all classes' }).click();
+    await row(0).getByRole('button', { name: 'Block these times for all classes too' }).click();
     await row(1).getByRole('button', { name: 'Details' }).click();
     await row(1).getByRole('button', { name: 'Wednesday 6, blocked' }).waitFor();
     if (shots) await page.screenshot({ path: `${shots}/blocked.png` });
