@@ -89,7 +89,11 @@ function Items({ school, kind }: { school: School; kind: ListKey }) {
                   <h3>{t.availability}</h3>
                   <WeekGrid school={school} label={`${t.availability} ${x.name}`} value={x.blocked ?? []} onChange={(blocked) => patch(x.id, { blocked: blocked.length ? blocked : undefined }, `blocked${x.id}`)} />
                   <p className="muted">{t.availabilityHint}</p>
-                  {(kind === 'classes' || kind === 'teachers') && list.length > 1 && !!x.blocked && <button onClick={() => update((s) => ({ ...s, [kind]: (s[kind] as Item[]).map((y) => (x.blocked ? { ...y, blocked: [...new Map([...(y.blocked ?? []), ...x.blocked].map((b) => [b.join(), b])).values()] } : y)) }))}>{kind === 'classes' ? t.allClasses : t.allTeachers}</button>}
+                  {(kind === 'classes' || kind === 'teachers') && list.length > 1 && !!x.blocked && (
+                    list.every((y) => x.blocked!.every((b) => y.blocked?.some((c) => c.join() === b.join())))
+                      ? <p role="status">✓ {kind === 'classes' ? t.sharedClasses : t.sharedTeachers}</p>
+                      : <button onClick={() => update((s) => ({ ...s, [kind]: (s[kind] as Item[]).map((y) => (x.blocked ? { ...y, blocked: [...new Map([...(y.blocked ?? []), ...x.blocked].map((b) => [b.join(), b])).values()] } : y)) }))}>{kind === 'classes' ? t.allClasses : t.allTeachers}</button>
+                  )}
                 </div>
                 {kind === 'teachers' && (
                   <div><h3>{t.teaches}</h3><Picks options={school.subjects} value={x.subjectIds ?? []} onChange={(subjectIds) => patch(x.id, { subjectIds })} /></div>

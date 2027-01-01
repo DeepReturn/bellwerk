@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkPlan, decodeText, demoSchool, formatBlocks, exportCoversHtml, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, lessonTemplate, locales,
-  parseBlocks, parseCsv, planCsv, schoolProblems, Solver, type School,
+  parseBlocks, parseCsv, planCsv, schoolProblems, showDate, Solver, type School,
 } from '../src/index.js';
 import { at, tiny } from './helpers.js';
 
@@ -252,5 +252,11 @@ describe('exports', () => {
     expect(html).not.toContain('url(x)');
     expect(html).toContain('Anna Frei');
     expect(exportCoversHtml(school, '2027-01-05')).toContain('Everything runs as planned');
+  });
+
+  it('writes dates the way people do, and leaves odd ones alone', () => {
+    expect(['en', 'de', 'de_CH'].map((l) => showDate('2027-04-19', l))).toEqual(['19 Apr 2027', '19.04.2027', '19.04.2027']);
+    expect(showDate('12027-04-19', 'de')).toBe('12027-04-19');
+    expect(showDate('2027-04-19', '1')).toBe('2027-04-19');
   });
 });

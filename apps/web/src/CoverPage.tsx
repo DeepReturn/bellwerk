@@ -7,7 +7,7 @@ const today = (): string => { const d = new Date(); return fromUtc(Date.UTC(d.ge
 const isDate = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
 export function CoverPage({ school }: { school: School }) {
-  const { t, m, language } = useI18n();
+  const { t, m, d, language } = useI18n();
   const [date, setDate] = useState(() => (school.termStart && today() < school.termStart ? school.termStart : today()));
   const [openKey, setOpenKey] = useState<string>();
   const day = isDate(date) ? dayIndexOf(school, date) : -1;
@@ -27,7 +27,7 @@ export function CoverPage({ school }: { school: School }) {
   const spanOf = (a: Absence): string => {
     const [first, last] = [a.firstPeriod, a.lastPeriod].map((p) => (p === undefined ? '' : (school.periods[p]?.name ?? '')));
     if (a.from === a.to) return !first && !last ? t.wholeDay : `${first || school.periods[0]!.name}–${last || school.periods.at(-1)!.name}`;
-    return `${a.from}${first && ` (${t.firstPeriod} ${first})`} – ${a.to}${last && ` (${t.lastPeriod} ${last})`}`;
+    return `${d(a.from)}${first && ` (${t.firstPeriod} ${first})`} – ${d(a.to)}${last && ` (${t.lastPeriod} ${last})`}`;
   };
   return (
     <div className="narrow-page">

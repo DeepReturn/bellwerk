@@ -9,6 +9,15 @@ export const toUtc = (date: string): number => {
 };
 export const fromUtc = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 export const addDays = (date: string, n: number): string => fromUtc(toUtc(date) + n * DAY_MS);
+/** For people to read, such as 19.04.2027 in German. */
+export function showDate(date: string, language = 'en'): string {
+  try {
+    const locale = language.slice(0, 2).toLowerCase();
+    return new Date(toUtc(date)).toLocaleDateString(locale === 'en' ? 'en-GB' : locale, { dateStyle: 'medium', timeZone: 'UTC' });
+  } catch {
+    return date; // not a real date or language
+  }
+}
 /** 1 = Monday to 7 = Sunday. */
 export const weekdayOf = (date: string): number => new Date(toUtc(date)).getUTCDay() || 7;
 export const mondayOf = (date: string): string => addDays(date, 1 - weekdayOf(date));

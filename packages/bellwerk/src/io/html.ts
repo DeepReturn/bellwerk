@@ -1,4 +1,4 @@
-import { dayIndexOf, weekOf } from '../dates.js';
+import { dayIndexOf, weekOf, showDate } from '../dates.js';
 import { en, type Messages } from '../locales/en.js';
 import { audienceLabel, type School } from '../model.js';
 import { openDuties } from '../duties.js';
@@ -176,6 +176,6 @@ export function exportCoversHtml(school: School, date: string, options: HtmlOpti
         .map((r) => `<tr>${[r.period, r.audience, r.subject, r.kind, r.instead, r.absent, r.room, r.note].map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`)
         .join('')}</tbody></table>`
     : `<p>${escapeHtml(m.words.nothingToday)}</p>`;
-  const title = `${m.words.substitutions} ${date}`;
+  const title = `${m.words.substitutions} ${showDate(date, language)}`;
   return page(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml([school.name, day, week ? `${m.words.week} ${week}` : ''].filter(Boolean).join(' · '))}</p>${body}<footer>${m.words.made}</footer>`, language);
 }

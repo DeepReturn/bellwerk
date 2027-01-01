@@ -113,7 +113,7 @@ await Promise.all([
     await form.getByLabel('From').fill('2027-02-08');
     await form.getByLabel('To').fill('2027-02-12');
     await form.getByRole('button', { name: 'Add' }).click();
-    await page.getByText('2027-02-08 – 2027-02-12').waitFor();
+    await page.getByText('8 Feb 2027 – 12 Feb 2027').waitFor();
     if (shots) await page.screenshot({ path: `${shots}/holidays.png`, fullPage: true });
     await nav(page, 'Substitutions');
     await page.getByLabel('Date', { exact: true }).fill('2027-02-12');
@@ -247,6 +247,7 @@ await Promise.all([
     await row(0).getByRole('button', { name: 'Details' }).click();
     await row(0).getByRole('button', { name: 'Wednesday 6, free' }).click();
     await row(0).getByRole('button', { name: 'Block these times for all classes too' }).click();
+    await row(0).getByText('These times are blocked for all classes.').waitFor();
     await row(1).getByRole('button', { name: 'Details' }).click();
     await row(1).getByRole('button', { name: 'Wednesday 6, blocked' }).waitFor();
     if (shots) await page.screenshot({ path: `${shots}/blocked.png` });

@@ -50,7 +50,7 @@ export function useImporter(i18n: I18n, onDone: () => void): Importer {
 
 export function FilesPage({ school, importer, onNew }: { school: School; importer: Importer; onNew: () => void }) {
   const i18n = useI18n();
-  const { t, f, m, language } = i18n;
+  const { t, f, d, m, language } = i18n;
   const input = useRef<HTMLInputElement>(null);
   const [who, setWho] = useState('');
   const [withTeachers, setWithTeachers] = useState(() => localStorage.getItem('bellwerk.phone.teachers') !== 'no');
@@ -114,7 +114,7 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
           {(school.holidays ?? []).map((h, i) => (
             <li key={i}><div className="line">
               <b className="cell-subject">{h.name}</b>
-              <span className="muted grow">{h.from === h.to ? h.from : `${h.from} – ${h.to}`}</span>
+              <span className="muted grow">{h.from === h.to ? d(h.from) : `${d(h.from)} – ${d(h.to)}`}</span>
               <button className="quiet" aria-label={`${t.remove} ${h.name}`} onClick={() => update((s) => ({ ...s, holidays: s.holidays?.filter((x) => x !== h) }))}>×</button>
             </div></li>
           ))}
