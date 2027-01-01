@@ -133,7 +133,7 @@ Erscheint keine solche Meldung und bleiben trotzdem Lektionen übrig, stehen die
 
 ## 3. Eigene Daten übernehmen
 
-Jeder Import **ersetzt** die offene Schule. Speichern Sie diese vorher als Datei, wenn Sie sie noch brauchen. Lesen Sie danach die grüne Meldung: Sie sagt, was Bellwerk geändert oder weggelassen hat. Diese Hinweise sind zurzeit nur englisch.
+Jeder Import **ersetzt** die offene Schule. Speichern Sie diese vorher als Datei, wenn Sie sie noch brauchen. Lesen Sie danach die grüne Meldung: Sie sagt, was Bellwerk geändert oder weggelassen hat.
 
 ### Aus einer Tabelle (Excel, LibreOffice, Numbers)
 
@@ -151,9 +151,9 @@ Eine Zeile steht für ein Fach bei einer Klasse oder Gruppe:
 - Schreiben Sie Namen immer genau gleich. «S. Meier» und «Sandra Meier» werden zwei Personen.
 - **Woche** bleibt meistens leer. Nur bei Unterricht, der alle zwei Wochen stattfindet, steht `A` oder `B`.
 
-Speichern Sie die Tabelle als CSV, in Excel unter **Speichern unter** als **CSV UTF-8**. Eine normale Excel-Datei (.xlsx) kann Bellwerk nicht lesen. Meldet es «The table needs a column for: …», fehlt in der ersten Zeile ein nötiger Titel.
+Speichern Sie die Tabelle als CSV, in Excel unter **Speichern unter** als **CSV UTF-8**. Eine normale Excel-Datei (.xlsx) kann Bellwerk nicht lesen. Meldet es «In der Tabelle fehlen diese Spalten: …», fehlt in der ersten Zeile ein nötiger Titel.
 
-Als Vorlage dient unsere [Übungsdatei](guide/beispiel-unterricht.csv). Unter **Dateien** gibt es auch **Leere Unterrichtstabelle**, aber mit englischen Titeln und Beispielzeilen, die Sie löschen müssen.
+Als Vorlage dient unsere [Übungsdatei](guide/beispiel-unterricht.csv). Unter **Dateien** gibt es auch **Leere Unterrichtstabelle**. Darin stehen ein paar Beispielzeilen, die Sie löschen müssen.
 
 Danach fehlen noch die Zeiten der Lektionen und die Sperrungen: weiter bei [Schritt 1](#schritt-1-tage-und-zeiten).
 
@@ -174,7 +174,7 @@ Untis kann seine Daten als Textdateien ausgeben. Sie finden das in Untis unter *
 
 Die Textdateien enthalten nicht alles. Prüfen Sie danach:
 
-- **Gruppen und A/B-Wochen fehlen.** Haben zwei Halbklassen gleichzeitig Unterricht, meldet Bellwerk Konflikte («class with two lessons at once»), wie im Bild. Legen Sie bei der Klasse Gruppen an und weisen Sie diese dem Unterricht zu. Unterricht mit gemeinsamer Nummer in Untis wird automatisch in Gruppen aufgeteilt.
+- **Gruppen und A/B-Wochen fehlen.** Haben zwei Halbklassen gleichzeitig Unterricht, meldet Bellwerk Konflikte («Klasse mit zwei Lektionen gleichzeitig»), wie im Bild. Legen Sie bei der Klasse Gruppen an und weisen Sie diese dem Unterricht zu. Unterricht mit gemeinsamer Nummer in Untis wird automatisch in Gruppen aufgeteilt.
 - **Zeitwünsche:** −3 wird zu «gesperrt». Bei Lehrpersonen und Klassen werden −2 und −1 zu Wünschen. Alles andere fällt weg, zum Beispiel positive Werte und Wünsche für ganze Tage oder Fächer.
 - **Planungsregeln** aus Untis fehlen. Sie beginnen mit den fünf üblichen Regeln.
 - **Lektionszeiten** fehlen.
@@ -222,7 +222,7 @@ Alles dazu steht unter **Dateien** bei **Speichern und weitergeben**. Ausser der
 | Knopf | Wofür |
 | --- | --- |
 | **Alle Stundenpläne als Seite zum Drucken** | für das Kollegium, zum Drucken oder als PDF |
-| **Tabelle für Excel** | zum Weiterverarbeiten, mit englischen Spaltentiteln |
+| **Tabelle für Excel** | zum Weiterverarbeiten |
 | **Untis-Format GPU001** | für Programme, die den Stundenplan aus Untis lesen |
 | **Bellwerk-Datei** | Ihre Sicherung, oder für eine andere Person, die weiterplant |
 
@@ -241,7 +241,7 @@ Darin stehen die Pläne und Namen aller Lehrpersonen. Klären Sie, ob Sie das ö
 ## 6. Was Sie verwirren könnte
 
 - **«Hier gibt es nichts zu tun», obwohl oben Rot steht.** Rechts stehen nur die offenen Punkte der gerade gewählten Klasse oder Person. Meist steht dort auch, bei wem die übrigen offenen Punkte sind. Links zeigt eine rote Zahl, wo etwas offen ist.
-- **Englische Wörter.** Die Hinweise nach einem Import, die leere Unterrichtstabelle und die Spaltentitel der Tabelle für Excel sind noch englisch. Bei Gruppen aus einer Tabelle steht als Einteilung «groups». Das können Sie so lassen.
+- **«groups» als Einteilung.** So heisst die Einteilung bei Gruppen aus einer Tabelle. Das können Sie so lassen.
 - **«Liste drucken» tut nichts.** Der Browser hat vermutlich das neue Fenster blockiert. Erlauben Sie Pop-ups für diese Seite.
 - **«30.5 Lektionen» bei einer Klasse.** Unterricht alle zwei Wochen zählt halb, und Lektionen von Gruppen sind in dieser Zahl nicht dabei.
 
