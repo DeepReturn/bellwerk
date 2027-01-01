@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMove, checkPlan, demoSchool, describeFinding, diagnose, importUntis, locales, moveOptions, parseSchool, SchoolFormatError, schoolProblems, stringifySchool } from '../src/index.js';
+import { applyMove, checkPlan, demoSchool, describeFinding, diagnose, importUntis, locales, moveOptions, parseSchool, SchoolFormatError, schoolProblems, solve, stringifySchool } from '../src/index.js';
 import { at, tiny } from './helpers.js';
 
 describe('checkPlan', () => {
@@ -19,6 +19,38 @@ describe('checkPlan', () => {
     const check = checkPlan(school);
     expect(check.blocked).toEqual([{ kind: 'teacher', id: 't1', day: 0, period: 0, lessonId: 'l1' }]);
     expect(check.unplaced).toEqual([{ lessonId: 'l1', block: 1 }]);
+  });
+});
+
+describe('weeks, breaks and dates', () => {
+  const rule = (type: string) => ({ id: type, type, required: true, on: { lessonIds: ['l1', 'l2'] } });
+  it('lets lessons of A and B weeks never meet', () => {
+    for (const type of ['lessons.notAtSameTime', 'lessons.notOnSameDay', 'lessons.maxAtOnce']) {
+      const school = tiny([{ week: 'A' }, { week: 'B' }], [rule(type)], 1, 1);
+      school.plan = [at('l1', 0, 0), at('l2', 0, 0)];
+      expect(checkPlan(school).broken).toEqual([]);
+      school.lessons.forEach((l) => { l.week = 'B'; });
+      expect(checkPlan(school).broken).toHaveLength(1);
+    }
+  });
+  it('finds a lesson that runs over a break', () => {
+    const school = tiny([{ blocks: [2] }]);
+    school.periods[1]!.breakAfter = true;
+    school.plan = [at('l1', 0, 1)];
+    expect(checkPlan(school).acrossBreak).toEqual([{ lessonId: 'l1', day: 0, period: 1 }]);
+    school.plan = [at('l1', 0, 0)];
+    expect(checkPlan(school).acrossBreak).toEqual([]);
+  });
+  it('never calls a plan perfect when parallel lessons share people', async () => {
+    const school = tiny([{}, { teacherIds: ['t2'] }], [rule('lessons.sameTime')]);
+    expect(diagnose(school)).toContainEqual({ code: 'parallelClash', lessonIds: ['l1', 'l2'], id: 'a' });
+    expect((await solve(school, { maxMoves: 300 })).required).toBeGreaterThan(0);
+  });
+  it('refuses days that don’t exist and blocked times of groups outside the week', () => {
+    const school = tiny([{}]);
+    school.termStart = '2027-02-31';
+    school.classes[0]!.groups![0]!.blocked = [[5, 0]];
+    expect(schoolProblems(school)).toEqual(['"termStart" is not a date', 'group "fr" of class "a" has a blocked time outside the week']);
   });
 });
 
@@ -66,7 +98,8 @@ describe('diagnose', () => {
     ], 2, 6);
     school.lessons.push({ ...school.lessons[0]!, id: 'l3', teacherIds: ['t2'], blocks: [7] });
     // Teacher t1 has 6 periods in 12 free ones, but at most 2 on each of the 2 days.
-    expect(codes(school).sort()).toEqual(['dailyLimit', 'noStart', 'notEnoughDays', 'parallelClash']);
+    // Class a has 13 periods in 12, because its two lessons can't share a time.
+    expect(codes(school).sort()).toEqual(['dailyLimit', 'noStart', 'notEnoughDays', 'overloaded', 'parallelClash']);
     school.lessons = [{ ...school.lessons[0]!, blocks: [1, 1, 1, 1, 1] }];
     expect(codes(school).sort()).toEqual(['dailyLimit', 'notEnoughDays']);
     for (const m of Object.values(locales)) for (const f of diagnose(school)) expect(describeFinding(school, f, m)).not.toMatch(/[{}]|undefined/);
@@ -133,6 +166,18 @@ describe('diagnose', () => {
 });
 
 describe('moves', () => {
+  it('moves tied lessons whose blocks have different numbers', () => {
+    const school = tiny([{ blocks: [1, 1] }, { teacherIds: ['t2'], audience: [{ classId: 'b' }] }], [
+      { id: 'p', type: 'lessons.sameTime', required: true, on: { lessonIds: ['l1', 'l2'], blocksOf: { l1: [1] } } },
+    ]);
+    school.plan = [at('l1', 0, 0), at('l1', 1, 1, 1), at('l2', 1, 1)];
+    for (const [id, block] of [['l1', 1], ['l2', 0]] as const) {
+      const plan = applyMove(school, id, block, moveOptions(school, id, block).find((o) => o.day === 3 && o.period === 3)!);
+      expect(schoolProblems({ ...school, plan })).toEqual([]);
+      expect(checkPlan({ ...school, plan }).score.required).toBe(0);
+      expect(plan).toContainEqual(at('l1', 0, 0));
+    }
+  });
   it('says what is in the way and moves parallel lessons together', () => {
     const school = tiny(
       [{ audience: [{ classId: 'a', groupId: 'fr' }] }, { teacherIds: ['t2'], audience: [{ classId: 'a', groupId: 'la' }] }, { teacherIds: ['t3'] }],

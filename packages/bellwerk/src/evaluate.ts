@@ -77,7 +77,7 @@ export function buildEvaluators(c: Compiled, state: State): EvaluatorSet {
         list.push({ ...base, factor: factor * share, resource, watch: [resource], lessons: [], run: (report) => check(view, params, report) });
       });
     } else {
-      const lessons = targetLessons(school, instance).map((id) => lessonIndex.get(id)!);
+      const lessons = targetLessons(school, instance, lessonIndex).map((id) => lessonIndex.get(id)!);
       const sets = rule.scope === 'lesson' ? lessons.filter((li) => school.lessons[li]!.blocks.length).map((li) => [li]) : [lessons];
       for (const set of sets) {
         if (!set.length) continue;

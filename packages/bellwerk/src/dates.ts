@@ -4,7 +4,7 @@ import type { School, Week } from './model.js';
 const DAY_MS = 86_400_000;
 export const toUtc = (date: string): number => {
   const ms = Date.parse(`${date}T00:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(ms)) throw new Error(`"${date}" is not a date like 2027-01-31`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(ms) || fromUtc(ms) !== date) throw new Error(`"${date}" is not a date like 2027-01-31`);
   return ms;
 };
 export const fromUtc = (ms: number): string => new Date(ms).toISOString().slice(0, 10);

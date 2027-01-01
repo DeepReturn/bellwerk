@@ -39,14 +39,14 @@ export function resolveParams(rule: Rule, given: Record<string, unknown> | undef
   return out;
 }
 
-/** Lesson ids a rule applies to. */
-export function targetLessons(school: School, rule: RuleInstance): string[] {
+/** Lesson ids a rule applies to. `known` saves collecting the lesson ids again for every rule. */
+export function targetLessons(school: School, rule: RuleInstance, known?: { has(id: string): boolean }): string[] {
   const on = rule.on;
   if (!on) return school.lessons.map((l) => l.id);
   if (on.lessonIds && getRule(rule.type)?.scope === 'lessons') {
     // "One after the other" needs the order in which the lessons were picked.
-    const known = new Set(school.lessons.map((l) => l.id));
-    return [...new Set(on.lessonIds)].filter((id) => known.has(id));
+    const ids = known ?? new Set(school.lessons.map((l) => l.id));
+    return [...new Set(on.lessonIds)].filter((id) => ids.has(id));
   }
   return school.lessons
     .filter(

@@ -24,6 +24,11 @@
 - Fixed: undo while the planner runs stops it. Before, its result could land on the changed school, and the school was gone after a reload. A date with a five-digit year could do the same.
 - When a browser can no longer read its kept school, the start page offers it as a file instead of staying silent. Two open tabs no longer overwrite each other.
 - Fixed: number fields, the periods of a lesson and names found by search can be typed again without losing anything on the way. Removing a period moves absences and rules along. A sixth day can be reached in the timetable.
+- Fixed: lessons of A weeks and of B weeks no longer count as meeting in the rules about the same time and the same day.
+- Fixed: a plan is never called perfect when parallel lessons share a class or a teacher, and the check finds lessons that run over a break.
+- Fixed: moving a lesson takes the right block of parallel lessons along. Before, the saved file could be refused.
+- Fixed: days that don't exist, such as 31 February, and blocked times of groups outside the week are refused. The printed duty plan shows everyone assigned, and blocked times are no gaps in the staff list.
+- Errors in a broken file are shown in the reader's language, and a double lesson can be moved down by one period with the mouse.
 - Fixed: the GPU001 export keeps period 0 and the real weekdays.
 
 ## 0.1.0 (2026-12-31)
