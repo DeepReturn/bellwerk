@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { emptySchool, exportPhoneHtml } from 'bellwerk';
 import { preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -387,6 +388,42 @@ await Promise.all([
     assert.ok(asked.every((u) => u.startsWith(address)), `asked other addresses: ${asked}`);
     assert.deepEqual(errors, []);
     await context.close();
+  }),
+  test('keeps the phone page usable with a keyboard, damaged data and odd days', async (page) => {
+    const school = {
+      ...emptySchool('Small'),
+      periods: [{ name: '1', start: '8:00', end: '8:45' }, { name: '2', start: '9:00', end: '9:45' }],
+      subjects: [{ id: 'ma', name: 'Maths' }], classes: [{ id: '1a', name: '1a' }], teachers: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Ben' }],
+      lessons: [{ id: 'l', subjectId: 'ma', teacherIds: ['a'], audience: [{ classId: '1a' }], blocks: [1, 1] }],
+      plan: [{ lessonId: 'l', block: 0, day: 0, period: 0 }, { lessonId: 'l', block: 1, day: 2, period: 0 }],
+      dutyPosts: [{ id: 'yard', name: 'Yard', after: 0 }], duties: [{ postId: 'yard', day: 0, teacherId: 'b' }],
+    };
+    const now = new Date('2027-01-04T07:00:00');
+    await page.route('https://school.example/**', (r) => r.fulfill({ contentType: 'text/html', body: exportPhoneHtml(school, { now }) }));
+    const open = async (time, hash) => {
+      await page.clock.setFixedTime(new Date(`2027-01-04T${time}:00`));
+      await page.goto('about:blank');
+      await page.goto(`https://school.example/#${hash}`);
+    };
+    // A day with only a break duty counts, and a lesson that ended at 8:45 is over at 15:00.
+    await open('07:00', 'teacher=Ben');
+    await page.getByRole('heading', { name: 'Today, Monday' }).waitFor();
+    await open('15:00', 'class=1a');
+    await page.getByRole('heading', { name: 'Wednesday 6 January' }).waitFor();
+
+    const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
+    await page.getByRole('button', { name: 'Next week' }).press('Enter');
+    assert.equal(await focused(), 'Next week');
+    await page.getByRole('button', { name: 'Week', exact: true }).press('Enter');
+    assert.equal(await focused(), 'Week');
+    await page.locator('.col button').first().press('Enter');
+    assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY');
+
+    for (const saved of ['5', '"x"', '{"hidden":{"1a":5}}', '{"hidden":"x","me":7}']) {
+      await page.evaluate((value) => localStorage.setItem('bellwerk.phone.Small', value), saved);
+      await open('07:00', 'class=1a');
+      await page.getByText('Maths').waitFor();
+    }
   }),
   test('runs from the single file without a server', planDemo, { address: new URL('../dist/bellwerk.html', import.meta.url).href, offline: true }),
 ]);

@@ -28,7 +28,7 @@ details{background:var(--panel);border-radius:10px;padding:0 12px}summary{paddin
 .col>button{display:block;width:100%;height:46px;border:0;border-radius:0;padding:2px 0;font-size:14px;line-height:1.2;position:relative;background:none}.col>button[aria-current]{background:var(--main);color:var(--main-ink)}
 .rows{position:relative;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 58px)}.hour{height:58px;padding:5px 2px;text-align:center;font-size:13px;font-weight:600;line-height:1.25;border-top:1px solid var(--line)}.hour small{display:block;font-weight:400;font-size:11px;color:var(--soft)}
 .cell{position:absolute;overflow:hidden;border:1px solid var(--panel);border-left:3px solid var(--c,#8b98a8);border-radius:5px;background:var(--bg);background:color-mix(in srgb,var(--c,#8b98a8) 17%,var(--panel));padding:2px 3px;font-size:12px;line-height:1.25;overflow-wrap:normal;text-align:left;min-height:0}
-.cell b,.cell span{display:block;overflow:hidden;text-overflow:clip;white-space:nowrap}.cell b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.cell.off b,.cell.off span{opacity:.6;text-decoration:line-through}.cell.new{outline:2px solid var(--bell);outline-offset:-2px}
+.cell b,.cell span{display:block;overflow:hidden;text-overflow:clip;white-space:nowrap}.cell b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.cell.side b{display:block;white-space:nowrap}.cell.off b,.cell.off span{opacity:.6;text-decoration:line-through}.cell.new{outline:2px solid var(--bell);outline-offset:-2px}
 footer{text-align:center;color:var(--soft);font-size:14px}`;
 
 /**
@@ -132,7 +132,7 @@ export const PHONE_SCRIPT = `
   /** Today, or the next day with lessons once today's are over. */
   function startDate() {
     var s = today(), n = new Date(), clock = ('0' + n.getHours()).slice(-2) + ':' + ('0' + n.getMinutes()).slice(-2);
-    var over = items(s).every(function (x) { var end = x.duty ? time(Math.floor(x.at) + 1, 'start') || time(Math.floor(x.at), 'end') : time(x.period + x.length - 1, 'end'); return end.length === 5 ? end <= clock : !!x.duty; });
+    var over = items(s).every(function (x) { var end = x.duty ? time(Math.floor(x.at) + 1, 'start') || time(Math.floor(x.at), 'end') : time(x.period + x.length - 1, 'end'); return end ? ('0' + end).slice(-5) <= clock : !!x.duty; });
     var first = over ? add(s, 1) : s;
     if (d.termStart && first < d.termStart) first = d.termStart;
     for (var i = 0; i < 70; i++) if (items(add(first, i)).length) return add(first, i);
@@ -226,7 +226,7 @@ export const PHONE_SCRIPT = `
         el('button', { 'aria-current': s === today() ? 'date' : null, 'class': changed(items(s)) ? 'dot' : null, on: function () { view = saved.view = 'day'; keep(); go(s); } }, [el('b', { text: show(s, { weekday: 'short' }) }), el('div', { text: show(s, { day: 'numeric' }) })]),
         el('div', { 'class': 'rows', style: 'height:' + rows * H + 'px' }, list.map(function (x) {
           var text = [x.title, x.who].concat(x.chips.map(function (c) { return c[0]; }), x.extra.map(function (y) { return y[0]; })).filter(Boolean).join(', ');
-          return el('div', { 'class': 'cell' + (x.off ? ' off' : '') + (x.chips.length ? ' new' : ''), color: x.color, role: 'img', 'aria-label': text, title: text, style: 'top:' + x.period * H + 'px;height:' + x.length * H + 'px;left:' + 100 * x.lane / x.wide + '%;width:' + 100 / x.wide + '%' }, [el('b', { text: x.short })].concat([x.who, x.room, x.week].filter(Boolean).map(function (y) { return el('span', { text: y }); })));
+          return el('div', { 'class': 'cell' + (x.off ? ' off' : '') + (x.wide > 1 ? ' side' : '') + (x.chips.length ? ' new' : ''), color: x.color, role: 'img', 'aria-label': text, title: text, style: 'top:' + x.period * H + 'px;height:' + x.length * H + 'px;left:' + 100 * x.lane / x.wide + '%;width:' + 100 / x.wide + '%' }, [el('b', { text: x.short })].concat([x.who, x.room, x.week].filter(Boolean).map(function (y) { return el('span', { text: y }); })));
         }))
       ]));
     });
@@ -278,12 +278,13 @@ export const PHONE_SCRIPT = `
       parts.push(box);
     }
     parts.push(footer());
-    /* Drawing again replaces every button. Put the keyboard back on the one in the same place. */
-    var at = [].indexOf.call(app.querySelectorAll('button'), document.activeElement);
+    // Drawing again replaces every button. The keyboard goes back to the same one, or to the first one below the header.
+    var label = function (b) { return b.getAttribute('aria-label') || b.textContent; };
+    var old = document.activeElement, before = old && old.tagName === 'BUTTON' && app.contains(old) ? label(old) : null;
     app.textContent = '';
     app.appendChild(el('header', {}, [el('p', { text: d.school }), el('div', {}, [el('h1', { text: me.name }), el('button', { text: t.other, on: function () { me = null; draw(); } })])]));
     app.appendChild(el('main', {}, parts));
-    if (at >= 0 && app.querySelectorAll('button')[at]) app.querySelectorAll('button')[at].focus();
+    if (before !== null) ([].filter.call(app.querySelectorAll('button'), function (b) { return label(b) === before; })[0] || app.querySelector('main button')).focus();
   }
 
   /** Phones keep pages for days. Ask the page's own address for a newer version, and load it if there is one. */
