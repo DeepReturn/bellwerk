@@ -54,8 +54,8 @@ export function importFet(xml: string, m: Messages = en): ImportResult {
   const mode = text(root, 'Mode');
   if (mode && mode !== 'Official') notes.add('changed', fillIn(m.imports.fetMode, { mode }));
 
-  // In this mode each FET day is a morning or an afternoon.
-  const halfDays = mode.startsWith('Mornings');
+  // In this mode, and in the Moroccan version before it, each FET day is a morning or an afternoon, but limits on days mean whole days.
+  const halfDays = mode.startsWith('Mornings') || !!root.attributes.version?.includes('morocco');
 
   const dayNames = children(child(root, 'Days_List'), 'Day').map((d) => text(d, 'Name'));
   const hourNames = children(child(root, 'Hours_List'), 'Hour').map((h) => text(h, 'Name'));
@@ -281,7 +281,7 @@ export function importFet(xml: string, m: Messages = en): ImportResult {
     if (person && personRule) {
       const teacher = person[1]!.startsWith('Teacher');
       const type = personRule.type === 'gaps' ? (teacher ? 'teacher.maxGaps' : 'class.noGaps') : `${teacher ? 'teacher' : 'class'}.${personRule.type}`;
-      if ((teacher && personRule.type === 'startBy') || (!teacher && TEACHERS_ONLY.has(personRule.type)) || (halfDays && personRule.type === 'minDays')) skip();
+      if ((teacher && personRule.type === 'startBy') || (!teacher && TEACHERS_ONLY.has(personRule.type)) || (halfDays && /^m(in|ax)Days$/.test(personRule.type))) skip();
       else if (person[1] === 'Teacher') {
         const t = text(c, 'Teacher_Name') || text(c, 'Teacher');
         if (teacherIds.has(t)) addRule(c, type, personRule.params(c), { teacherIds: [teacherIds.get(t)] });

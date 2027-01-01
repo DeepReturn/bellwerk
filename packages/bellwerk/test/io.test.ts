@@ -116,6 +116,9 @@ describe('FET files', () => {
     expect(school.lessons[1]!.roomIds).toEqual(['r-gym']);
     expect(days(FET.replaceAll('>Mo<', '>Sunday<').replaceAll('>Tu<', '>Thu<'))).toEqual([7, 4]);
     expect(days(FET.replaceAll('>Mo<', '>Do.<').replaceAll('>Tu<', '>Freitag<'))).toEqual([4, 5]);
+    // A subject called "   " is not the same as any subject.
+    const spaces = FET.replaceAll('>PE<', '>   <').replace('<ConstraintSomethingNew>', '<ConstraintActivitiesPreferredTimeSlots><Weight_Percentage>100</Weight_Percentage><Subject>   </Subject><Preferred_Time_Slot><Preferred_Day>Mo</Preferred_Day><Preferred_Hour>10:00</Preferred_Hour></Preferred_Time_Slot></ConstraintActivitiesPreferredTimeSlots><ConstraintSomethingNew>');
+    expect(importFet(spaces).school.rules.filter((r) => r.type === 'lesson.onlyAt').map((r) => r.on)).toEqual([{ lessonIds: ['l3', 'l4'] }]);
     expect(days(FET.replaceAll('>Mo<', '>Day 1<').replaceAll('>Tu<', '>Day 2<'))).toEqual([1, 2]);
   });
   it('gives a school that can be planned', () => {
