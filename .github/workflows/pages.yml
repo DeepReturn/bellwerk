@@ -8,8 +8,6 @@ concurrency:
   group: pages
 permissions:
   contents: read
-  pages: write
-  id-token: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,6 +27,10 @@ jobs:
   # A job of its own, because GitHub sometimes can't find a file that was uploaded a moment ago.
   deploy:
     needs: build
+    # Only this job may publish. The build runs code from npm packages.
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages

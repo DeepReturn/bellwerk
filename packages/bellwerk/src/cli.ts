@@ -36,6 +36,9 @@ Options
       --json            print results as JSON
 `;
 
+/** Names come from files of other people, and must not be able to control the terminal. */
+const plain = (text: string): string => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '?');
+
 class Stop extends Error {}
 const fail = (message: string): never => {
   throw new Stop(message);
@@ -72,8 +75,8 @@ async function main(argv: string[]): Promise<number> {
     },
   });
   const [command, file] = positionals;
-  const say = (text: string): void => void process.stdout.write(text + '\n');
-  const status = (text: string): void => void process.stderr.write(text);
+  const say = (text: string): void => void process.stdout.write(plain(text) + '\n');
+  const status = (text: string): void => void process.stderr.write(plain(text));
   if (o.version) {
     say((JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version);
     return 0;
@@ -226,7 +229,7 @@ main(process.argv.slice(2)).then(
   (e: unknown) => {
     // Only bugs deserve a stack trace.
     const known = e instanceof Stop || e instanceof bw.SchoolFormatError || (e instanceof Error && (!!(e as NodeJS.ErrnoException).code || e.constructor === Error));
-    process.stderr.write(`${known ? (e as Error).message : (e as Error).stack}\n`);
+    process.stderr.write(plain(`${known ? (e as Error).message : (e as Error).stack}\n`));
     process.exitCode = 2;
   },
 );
