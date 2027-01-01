@@ -20,9 +20,8 @@ export function exportDutiesHtml(school: School, options: HtmlOptions = {}): str
   const rows = posts.map((post) => {
     const days = new Set(dutyDays(school, post));
     const cells = school.days.map((_, day) => {
-      if (!days.has(day)) return '<td></td>';
       const who = (school.duties ?? []).filter((d) => d.postId === post.id && d.day === day).map((d) => escapeHtml(name(d.teacherId)));
-      while (who.length < (post.people ?? 1)) who.push(`<i>${escapeHtml(m.words.open)}</i>`);
+      while (days.has(day) && who.length < (post.people ?? 1)) who.push(`<i>${escapeHtml(m.words.open)}</i>`);
       return `<td>${who.join('<br>')}</td>`;
     });
     return `<tr><th>${escapeHtml(breakName(school, post.after, m))}<small>${escapeHtml(post.name)}</small></th>${cells.join('')}</tr>`;

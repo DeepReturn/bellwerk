@@ -135,7 +135,7 @@ function buildCohorts(school: School): CohortDraft[] {
 }
 
 /** Blocks that a required "same time" rule ties together become one activity. Blocks are named "lesson#block". */
-function parallelGroups(school: School): Map<string, string[]> {
+function parallelGroups(school: School, share: (a: string, b: string) => boolean): Map<string, string[]> {
   const parent = new Map<string, string>();
   const find = (x: string): string => {
     let r = x;
@@ -160,8 +160,8 @@ function parallelGroups(school: School): Map<string, string[]> {
         }
       const roots = [...new Set(nodes.map(find))];
       const joined = roots.flatMap((r) => [...lessonsIn.get(r)!]);
-      // Two blocks of one lesson can't run at the same time. Leave such a wish to the ordinary check.
-      if (new Set(joined).size < joined.length) return;
+      // Two blocks of one lesson, or two lessons of one person, can't run at the same time. Leave such a wish to the ordinary check.
+      if (new Set(joined).size < joined.length || joined.some((a, i) => joined.some((b, j) => j > i && share(a, b)))) return;
       for (const r of roots) parent.set(r, roots[0]!);
       lessonsIn.set(roots[0]!, new Set(joined));
     });
@@ -269,7 +269,11 @@ export function compile(school: School): Compiled {
     activities.push({ index, parts: own, firstPart, length, resources: [...res], weeks: [...activityWeeks], physicalStarts: starts, starts, apart: [], lockedStart });
   };
 
-  const parallel = parallelGroups(school);
+  const members = new Map(school.lessons.map((l) => [l.id, { teachers: l.teacherIds, cohorts: cohorts.filter((c) => l.audience.some((a) => c.members.has(a.groupId ? `${a.classId}/${a.groupId}` : a.classId))) }]));
+  const parallel = parallelGroups(school, (a, b) => {
+    const [x, y] = [members.get(a)!, members.get(b)!];
+    return x.teachers.some((t) => y.teachers.includes(t)) || x.cohorts.some((c) => y.cohorts.includes(c));
+  });
   const inGroup = new Map<string, string>();
   for (const [root, ids] of parallel) for (const id of ids) inGroup.set(id, root);
   const done = new Set<string>();
@@ -303,7 +307,7 @@ function applyRequiredRules(
 ): void {
   const lessonIndex = new Map(school.lessons.map((l, i) => [l.id, i]));
   const link = (a: number, b: number, days: number): void => {
-    if (a === b) return;
+    if (a === b || !c.activities[a]!.weeks.some((w) => c.activities[b]!.weeks.includes(w))) return;
     for (const [x, y] of [[a, b], [b, a]] as const) {
       const list = c.activities[x]!.apart;
       const known = list.find((e) => e.activity === y);
@@ -323,7 +327,7 @@ function applyRequiredRules(
     const ok = new Uint8Array(c.days * c.periods);
     if (rule.type === 'lesson.onlyAt') for (const [d, p] of params.slots as Slot[]) ok[d * c.periods + p] = 1;
     else for (let d = 0; d < c.days; d++) for (let p = params.from as number; p <= (params.to as number); p++) ok[d * c.periods + p] = 1;
-    for (const id of targetLessons(school, rule))
+    for (const id of targetLessons(school, rule, lessonIndex))
       for (const ai of blocksOf(rule, lessonIndex.get(id)!)) {
         const a = c.activities[ai]!;
         const starts = a.starts.filter((s) => {
@@ -336,7 +340,7 @@ function applyRequiredRules(
   for (const rule of required) {
     if (rule.type === 'lesson.spread') {
       const days = resolveParams(getRule(rule.type)!, rule.params, school).days as number;
-      for (const id of targetLessons(school, rule)) {
+      for (const id of targetLessons(school, rule, lessonIndex)) {
         const blocks = blocksOf(rule, lessonIndex.get(id)!);
         const possible = new Set(blocks.flatMap((b) => [...daysOf(b)]));
         const spread = Math.max(...possible) - Math.min(...possible);
@@ -344,7 +348,7 @@ function applyRequiredRules(
         for (const x of blocks) for (const y of blocks) link(x, y, days);
       }
     } else if (rule.type === 'lessons.notOnSameDay' || rule.type === 'lessons.notAtSameTime') {
-      const groups = targetLessons(school, rule).map((id) => blocksOf(rule, lessonIndex.get(id)!));
+      const groups = targetLessons(school, rule, lessonIndex).map((id) => blocksOf(rule, lessonIndex.get(id)!));
       const all = groups.flat();
       const days = rule.type === 'lessons.notOnSameDay' ? (resolveParams(getRule(rule.type)!, rule.params, school).days as number) : 0;
       if (days) {

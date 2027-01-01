@@ -38,6 +38,8 @@ export interface PlanCheck {
   score: Score;
   clashes: Clash[];
   blocked: BlockedUse[];
+  /** Lessons that run over a break, and the period before it. */
+  acrossBreak: { lessonId: string; day: number; period: number }[];
   broken: BrokenRule[];
   unplaced: { lessonId: string; block: number }[];
 }
@@ -52,6 +54,7 @@ export function checkPlan(school: School): PlanCheck {
   const clashes = new Map<string, Clash>();
   const blocked = new Map<string, BlockedUse>();
   const cells = new Map<number, string[]>();
+  const acrossBreak: PlanCheck['acrossBreak'] = [];
   const placed = new Set<string>();
   const describe = (resource: number): { kind: Clash['kind']; id: string } => {
     const r = c.resources[resource]!;
@@ -65,6 +68,8 @@ export function checkPlan(school: School): PlanCheck {
     const activity = li === undefined ? undefined : single.activities[single.activityOf[li]![p.block]!];
     if (!activity) continue;
     placed.add(`${p.lessonId}#${p.block}`);
+    const before = school.periods.findIndex((x, i) => x.breakAfter && i >= p.period && i < p.period + activity.length - 1);
+    if (before >= 0) acrossBreak.push({ lessonId: p.lessonId, day: p.day, period: before });
     const room = p.roomId === undefined ? undefined : roomBase.get(p.roomId);
     const resources = [...activity.resources, ...(room === undefined ? [] : activity.weeks.map((w) => room * c.weeks + w))];
     for (const r of resources)
@@ -124,6 +129,7 @@ export function checkPlan(school: School): PlanCheck {
     score: { unplaced: unplaced.length, required: round(required), wishes: round(wishes) },
     clashes: [...clashes.values()],
     blocked: [...blocked.values()],
+    acrossBreak,
     broken: broken.sort((a, b) => Number(b.required) - Number(a.required) || b.amount - a.amount),
     unplaced,
   };

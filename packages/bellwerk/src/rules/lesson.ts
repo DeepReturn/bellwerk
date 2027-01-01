@@ -126,7 +126,7 @@ export const lessonRules: LessonRule<any>[] = [
       for (let i = 0; i < view.size; i++) {
         if (!view.placed(i)) continue;
         for (let j = i + 1; j < view.size; j++) {
-          if (!view.placed(j) || view.day(i) !== view.day(j)) continue;
+          if (!view.placed(j) || view.day(i) !== view.day(j) || !view.sameWeek(i, j)) continue;
           const overlap =
             Math.min(view.period(i) + view.length(i), view.period(j) + view.length(j)) - Math.max(view.period(i), view.period(j));
           if (overlap > 0) {
@@ -147,7 +147,7 @@ export const lessonRules: LessonRule<any>[] = [
       for (let i = 0; i < view.size; i++) {
         if (!view.placed(i)) continue;
         for (let j = i + 1; j < view.size; j++) {
-          if (!view.placed(j) || view.lesson(j) === view.lesson(i)) continue;
+          if (!view.placed(j) || view.lesson(j) === view.lesson(i) || !view.sameWeek(i, j)) continue;
           const missing = days - Math.abs(view.day(i) - view.day(j));
           if (missing > 0) {
             bad += missing;
@@ -242,14 +242,16 @@ export const lessonRules: LessonRule<any>[] = [
     params: { max: { kind: 'number', default: 1, min: 1, max: 50 } },
     check(view, { max }, report) {
       let bad = 0;
-      for (let i = 0; i < view.size; i++) if (view.placed(i)) for (let k = 0; k < view.length(i); k++) tally[view.slot(i) + k] = 0;
-      for (let i = 0; i < view.size; i++) {
-        if (!view.placed(i)) continue;
-        for (let k = 0; k < view.length(i); k++) {
-          const n = (tally[view.slot(i) + k] = tally[view.slot(i) + k]! + 1);
-          if (n > max) {
-            bad++;
-            report?.([[view.day(i), view.period(i) + k]]);
+      for (let week = 0; week < view.weeks; week++) {
+        for (let i = 0; i < view.size; i++) if (view.placed(i)) for (let k = 0; k < view.length(i); k++) tally[view.slot(i) + k] = 0;
+        for (let i = 0; i < view.size; i++) {
+          if (!view.placed(i) || !view.inWeek(i, week)) continue;
+          for (let k = 0; k < view.length(i); k++) {
+            const n = (tally[view.slot(i) + k] = tally[view.slot(i) + k]! + 1);
+            if (n > max) {
+              bad += 1 / view.weeks;
+              report?.([[view.day(i), view.period(i) + k]]);
+            }
           }
         }
       }
