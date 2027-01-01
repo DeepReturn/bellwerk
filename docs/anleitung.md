@@ -60,7 +60,7 @@ Unter **Klassen**, **Lehrpersonen** und **Zimmer** öffnet **Details** eine klei
 
 Für die Übungsschule:
 
-- Sperren Sie bei allen vier Klassen den Mittwochnachmittag (Lektionen 6 bis 8). Das geht nur einzeln, Klasse für Klasse.
+- Sperren Sie bei der Klasse 1a den Mittwochnachmittag (Lektionen 6 bis 8). Klicken Sie dann auf **Diese Zeiten auch für alle anderen Klassen sperren**.
 - Sperren Sie bei Claire Rochat den ganzen Freitag.
 
 Sperren Sie nur, was wirklich nie geht. Für «lieber nicht» gibt es Wünsche, siehe Schritt 4.
@@ -209,7 +209,7 @@ Ist eine **Klasse** abwesend, fällt ihr Unterricht weg. Ihre Lehrpersonen werde
 
 Mehrere Tage müssen Sie Tag für Tag durchgehen: Datum wechseln, Vorschläge übernehmen, prüfen.
 
-**Berechnen Sie den Stundenplan nicht neu, solange Vertretungen eingetragen sind.** Lektionen wechseln sonst die Zeit, und die eingetragenen Vertretungen passen nicht mehr.
+**Vorsicht beim Neuberechnen:** Sind ab heute Vertretungen eingetragen, fragt Bellwerk vor **Stundenplan berechnen** und **Plan verbessern** nach. Lektionen können die Zeit wechseln, und die eingetragenen Vertretungen passen dann vielleicht nicht mehr. Prüfen Sie sie danach.
 
 Wer **Pausenaufsicht** hat, planen Sie auf der Seite mit diesem Namen: Ort hinzufügen, dann **Offene Aufsichten verteilen**. Fehlt später jemand, erscheint auch die Aufsicht bei den Vertretungen.
 
@@ -235,7 +235,7 @@ Darin stehen die Pläne und Namen aller Lehrpersonen. Klären Sie, ob Sie das ö
 
 **Für Kalender** braucht es Beginn und Ende jeder Lektion und unter **Semester** das erste und letzte Datum. Gibt es A- und B-Wochen, tragen Sie auch **Ein Tag in einer A-Woche** ein. Drei Dinge sollten Sie wissen:
 
-- **Ferien und Feiertage kennt Bellwerk nicht.** Im Kalender stehen auch dann Lektionen. Setzen Sie das Semester deshalb nur bis zu den nächsten Ferien und erstellen Sie danach eine neue Datei.
+- Tragen Sie zuerst **Ferien und Feiertage** ein, gleich unter dem Semester. Für einen einzelnen Tag reicht das Feld **Von**. An diesen Tagen stehen dann keine Lektionen im Kalender, und auch bei den Vertretungen ist keine Schule. Bellwerk kennt von sich aus keine Feiertage.
 - Die Datei ist eine Momentaufnahme. Bereits eingetragene Vertretungen sind drin, spätere Änderungen kommen nicht von selbst an.
 - Es gibt eine Datei pro Person oder Klasse. Alle auf einmal geht im Browser nicht.
 
@@ -250,7 +250,6 @@ Darin stehen die Pläne und Namen aller Lehrpersonen. Klären Sie, ob Sie das ö
 
 - Zwei Personen können nicht gleichzeitig am selben Plan arbeiten. Wer weiterplant, braucht die aktuelle Datei.
 - Es gibt keine App für Lernende oder Eltern und keine Nachrichten.
-- Ferien und Feiertage fehlen.
 - Bei sehr engen Vorgaben können Lektionen übrig bleiben, auch wenn es vielleicht eine Lösung gäbe.
 
 ## Sagen Sie uns, was nicht passt

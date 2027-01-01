@@ -60,7 +60,7 @@ Under **Classes**, **Teachers** and **Rooms**, **Details** opens a small week. C
 
 For the practice school:
 
-- Block Wednesday afternoon (periods 6 to 8) for all four classes. You have to do this one class at a time.
+- Block Wednesday afternoon (periods 6 to 8) for class 1a. Then click **Block these times for all classes too**.
 - Block all of Friday for Claire Rochat.
 
 Only block what is truly impossible. For "rather not" there are wishes, see step 4.
@@ -209,7 +209,7 @@ If a **class** is absent, its lessons drop out. Its teachers are then preferred 
 
 For several days, go through them one by one: change the date, fill in the proposals, check.
 
-**Don't plan the timetable again while substitutions are entered.** Lessons would move to other times, and the substitutions would no longer fit.
+**Be careful when planning again:** if substitutions are entered for today or later, Bellwerk asks before **Plan timetable** and **Improve plan**. Lessons can move to other times, and the substitutions may then no longer fit. Check them afterwards.
 
 You plan **Break duty** on the page with that name: add a place, then click **Share out open duties**. If someone is absent later, their duty also appears under the substitutions.
 
@@ -235,7 +235,7 @@ It contains the timetables and names of all teachers. Before you put it on the s
 
 **Calendars** need the start and end of every period, and the first and last date under **Term**. If you have A and B weeks, also fill in **A day in an A week**. Three things to know:
 
-- **Bellwerk doesn't know holidays.** The calendar shows lessons on those days too. So let the term end at the next holidays and make a new file afterwards.
+- First enter the **Holidays**, right below the term. For a single day, **From** is enough. The calendar then shows no lessons on those days, and the substitutions treat them as days without school. Bellwerk doesn't know any holidays by itself.
 - The file is a snapshot. It contains the substitutions entered so far, but later changes don't arrive by themselves.
 - There is one file per person or class. The browser version can't make all of them at once.
 
@@ -250,7 +250,6 @@ It contains the timetables and names of all teachers. Before you put it on the s
 
 - Two people can't work on the same plan at the same time. Whoever continues needs the latest file.
 - There is no app for students or parents, and no messages.
-- Holidays are missing.
 - With very tight requirements, lessons may be left over even if a solution might exist.
 
 ## Tell us what doesn't fit
