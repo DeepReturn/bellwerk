@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+- A page for phones: students, parents and teachers look up their own timetable with each day's substitutions. The school saves it as one file and publishes it itself. Also as `bellwerk publish`.
+
 ## 0.2.0 (2027-01-01)
 
 - Better plans for tight schools. The planner weighs every possible time of a lesson, moves up to three more lessons out of the way, clears whole afternoons for the new afternoon rule, and tries different settings in searches that run side by side.

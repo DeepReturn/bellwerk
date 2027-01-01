@@ -4,12 +4,13 @@
 
 ![A class timetable in Bellwerk](docs/timetable.png)
 
-Bellwerk is an open source alternative to timetabling programs such as Untis. Enter lessons, teachers and rooms, and it plans the week. It runs in the browser without an account or a server, and the school's data never leaves the computer.
+Bellwerk is an open source alternative to timetabling programs such as Untis. Enter lessons, teachers and rooms, and it plans the week. It runs in the browser without an account or a server, and the school's data stays on the computer until you publish something yourself.
 
 - **Plans the whole week.** Groups across classes, team teaching, double lessons, A and B weeks, several possible rooms, and 31 rules that can each be required or a wish.
 - **Says why it doesn't fit.** If a teacher has more periods than free times, or six classes need the only lab, Bellwerk names it instead of searching forever.
 - **Shows where a lesson can go.** Pick a lesson and every time in the week turns green, yellow or red, with the reason. Then drag it there.
 - **Handles sick calls.** Enter an absence and get ranked substitutes: who is free, knows the class, teaches the subject and has not stepped in too often. Then print the list.
+- **Shows everyone their own week.** Save one page for phones and put it on the school's website. Students, parents and teachers pick their class or name and see each day with its substitutions.
 - **Shares out break duty.** Only people who are at school anyway get a duty, and those who teach more get more. If someone is absent, the duty shows up next to their lessons.
 - **Keeps an eye on workloads.** Periods against the contract, free periods, duties and substitutions for every teacher, also as a table for Excel.
 - **Reads what you have.** FET files, Untis text exports (GPU001 to GPU006 and GPU016) and plain spreadsheets.
@@ -37,6 +38,14 @@ npm run dev
 
 `npm run build` also writes `apps/web/dist/bellwerk.html`. That one file is the whole app. It works offline with a double click, so you can put it on a USB stick or a school share.
 
+## Timetables on the phone
+
+<img src="docs/phone.png" alt="The day of class 7b on a phone, with a substitution" width="320">
+
+**Files > Save page for phones** writes one HTML file. Put it on your school's website, in a protected area if only your school should see it, and replace it whenever something changes. An open page notices the new version by itself. Each class and teacher has an own address, such as `phone.html#class=7a`, to bookmark or pass on.
+
+The page needs no account and talks to no other server. It contains names of classes, teachers and rooms, and the changes of the next four weeks. It leaves out reasons for absences, e-mail addresses and workloads, and teachers' own timetables if you want.
+
 ## Command line
 
 Bellwerk is [on npm](https://www.npmjs.com/package/bellwerk). With Node.js installed, these commands work in any folder:
@@ -46,6 +55,7 @@ npx bellwerk demo -o school.json
 npx bellwerk solve school.json -o planned.json
 npx bellwerk check planned.json
 npx bellwerk export planned.json -o timetables.html
+npx bellwerk publish planned.json -o phone.html
 npx bellwerk absent planned.json --date 2027-02-01 --teacher "Beat Keller"
 npx bellwerk duties planned.json
 ```
@@ -74,7 +84,7 @@ The package has no dependencies and runs in Node.js and in browsers. The file fo
 - **Very tight schools.** The planner searches for a good plan and does not try every possibility. With many strict rules it can leave a few lessons open or a required rule broken. It always tells you which.
 - **Untis imports are partial.** Untis text files leave out most planning rules, groups and A/B weeks. After an import Bellwerk lists what it left out or changed.
 - **Some FET rules are skipped,** for example those about buildings, activity tags and terms. The import lists them.
-- **One planner at a time.** There is no shared server and no app for students or parents. Publish the printable page or the calendars instead.
+- **One planner at a time.** There is no shared server. The page for phones shows what you published last, and it can't send notifications.
 
 ## Help build it
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { emptySchool, exportPhoneHtml } from 'bellwerk';
 import { preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -372,6 +373,136 @@ await Promise.all([
       assert.ok(await page.getByRole('tablist').evaluate((x) => x.scrollWidth <= x.clientWidth), `tabs are cut off at ${width}px`);
     }
   }, { viewport: { width: 390, height: 844 } }),
+  test('publishes a page for phones with substitutions', async (page) => {
+    // A Monday morning, so that the day has lessons ahead.
+    await page.clock.setFixedTime(new Date('2027-01-04T06:00:00'));
+    await planDemo(page);
+    await nav(page, 'Substitutions');
+    await page.getByLabel('Name').selectOption({ label: 'Beat Keller' });
+    await page.getByRole('button', { name: 'Add absence' }).click();
+    await page.getByRole('button', { name: 'Fill in proposals' }).click();
+    const helper = (await page.locator('.rows .line .grow', { hasText: 'instead of Beat Keller' }).first().innerText()).split(' instead of ')[0];
+    await nav(page, 'Files');
+    const save = async () => {
+      const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save page for phones' }).click()]);
+      return readFile(await file.path(), 'utf8');
+    };
+    const html = await save();
+    await page.getByLabel('Teachers can look up their own timetable').uncheck();
+    const withoutTeachers = await save();
+
+    const context = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'en-GB', deviceScaleFactor: 2 });
+    const phone = await context.newPage();
+    phone.setDefaultTimeout(10_000);
+    const errors = [];
+    const asked = [];
+    phone.on('pageerror', (e) => errors.push(e.message));
+    phone.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    phone.on('request', (r) => asked.push(r.url()));
+    let served = html;
+    const address = 'https://school.example/phone.html';
+    await phone.route('**', (r) => r.fulfill({ contentType: 'text/html', body: served }));
+    await phone.clock.setFixedTime(new Date('2027-01-04T06:00:00'));
+    const fits = async () => {
+      const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(over <= 0, `phone page is ${over}px too wide`);
+    };
+    await phone.goto(address);
+    await fits();
+
+    await phone.getByLabel('Search').fill('keller');
+    await phone.getByRole('button', { name: 'Beat Keller' }).click();
+    await phone.getByRole('heading', { name: 'Today, Monday' }).waitFor();
+    assert.ok((await phone.locator('.card.off').count()) > 0);
+    await phone.goto(`${address}#teacher=${encodeURIComponent(helper)}`);
+    await phone.getByRole('heading', { name: helper }).waitFor();
+    await phone.locator('.chip', { hasText: 'Substitution' }).first().waitFor();
+
+    if (shots) {
+      await phone.goto(`${address}#class=7b`);
+      await phone.locator('.chip').first().waitFor();
+      await phone.screenshot({ path: `${shots}/phone.png` });
+    }
+
+    // In the holidays the page says so and opens on the next school day.
+    const teaching = served;
+    served = teaching.replace('"holidays":[]', '"holidays":[{"name":"Ski week","from":"2027-01-04","to":"2027-01-08"}]');
+    assert.notEqual(served, teaching);
+    await phone.goto('about:blank');
+    await phone.goto(`${address}#class=7a`);
+    await phone.getByRole('heading', { name: 'Monday 11 January' }).waitFor();
+    await phone.getByRole('button', { name: 'Previous week' }).click();
+    await phone.getByText('Ski week').waitFor();
+    served = teaching;
+    await phone.goto('about:blank');
+
+    // The choice is still there the next time, and groups can be turned off.
+    await phone.goto(`${address}#class=7a`);
+    await phone.goto(address);
+    await phone.getByRole('heading', { name: '7a', exact: true }).waitFor();
+    await phone.getByRole('button', { name: 'Week', exact: true }).click();
+    await fits();
+    const cells = await phone.locator('.cell').count();
+    await phone.getByText('My groups').click();
+    await phone.getByRole('button', { name: 'Latin', exact: true }).click();
+    assert.ok((await phone.locator('.cell').count()) < cells);
+
+    // A page that stays open finds a newer version at its own address.
+    await phone.clock.setFixedTime(new Date('2027-01-04T07:00:00'));
+    served = withoutTeachers.replace(/"made":\d+/, `"made":${Date.parse('2027-01-04T06:30:00')}`);
+    await Promise.all([phone.waitForEvent('load'), phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))]);
+    // A cache that keeps answering with an old page must not make it reload forever.
+    let loads = 0;
+    phone.on('load', () => loads++);
+    const old = served;
+    const newer = served.replace(/"made":\d+/, `"made":${Date.parse('2027-01-04T07:30:00')}`);
+    await phone.route('**', (r) => r.fulfill({ contentType: 'text/html', body: r.request().isNavigationRequest() ? old : newer }));
+    await phone.reload();
+    await phone.waitForTimeout(1000);
+    assert.ok(loads <= 2, `loaded ${loads} times`);
+    await phone.getByRole('button', { name: 'Change', exact: true }).click();
+    await phone.getByRole('button', { name: '7a', exact: true }).waitFor();
+    assert.equal(await phone.getByRole('button', { name: 'Beat Keller' }).count(), 0);
+    assert.ok(asked.every((u) => u.startsWith(address)), `asked other addresses: ${asked}`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }),
+  test('keeps the phone page usable with a keyboard, damaged data and odd days', async (page) => {
+    const school = {
+      ...emptySchool('Small'),
+      periods: [{ name: '1', start: '8:00', end: '8:45' }, { name: '2', start: '9:00', end: '9:45' }],
+      subjects: [{ id: 'ma', name: 'Maths' }], classes: [{ id: '1a', name: '1a' }], teachers: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Ben' }],
+      lessons: [{ id: 'l', subjectId: 'ma', teacherIds: ['a'], audience: [{ classId: '1a' }], blocks: [1, 1] }],
+      plan: [{ lessonId: 'l', block: 0, day: 0, period: 0 }, { lessonId: 'l', block: 1, day: 2, period: 0 }],
+      dutyPosts: [{ id: 'yard', name: 'Yard', after: 0 }], duties: [{ postId: 'yard', day: 0, teacherId: 'b' }],
+    };
+    const now = new Date('2027-01-04T07:00:00');
+    await page.route('https://school.example/**', (r) => r.fulfill({ contentType: 'text/html', body: exportPhoneHtml(school, { now }) }));
+    const open = async (time, hash) => {
+      await page.clock.setFixedTime(new Date(`2027-01-04T${time}:00`));
+      await page.goto('about:blank');
+      await page.goto(`https://school.example/#${hash}`);
+    };
+    // A day with only a break duty counts, and a lesson that ended at 8:45 is over at 15:00.
+    await open('07:00', 'teacher=Ben');
+    await page.getByRole('heading', { name: 'Today, Monday' }).waitFor();
+    await open('15:00', 'class=1a');
+    await page.getByRole('heading', { name: 'Wednesday 6 January' }).waitFor();
+
+    const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
+    await page.getByRole('button', { name: 'Next week' }).press('Enter');
+    assert.equal(await focused(), 'Next week');
+    await page.getByRole('button', { name: 'Week', exact: true }).press('Enter');
+    assert.equal(await focused(), 'Week');
+    await page.locator('.col button').first().press('Enter');
+    assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY');
+
+    for (const saved of ['5', '"x"', '{"hidden":{"1a":5}}', '{"hidden":"x","me":7}']) {
+      await page.evaluate((value) => localStorage.setItem('bellwerk.phone.Small', value), saved);
+      await open('07:00', 'class=1a');
+      await page.getByText('Maths').waitFor();
+    }
+  }),
   test('runs from the single file without a server', planDemo, { address: new URL('../dist/bellwerk.html', import.meta.url).href, offline: true }),
 ]);
 

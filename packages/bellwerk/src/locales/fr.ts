@@ -67,6 +67,11 @@ export const fr: Messages = {
     duties: 'Surveillance', afterPeriod: 'après la période {period}', beforeSchool: 'avant l’école', periodsAWeek: 'Périodes par semaine', target: 'Prévu', difference: 'Différence',
     gaps: 'Périodes creuses', days: 'Jours', covered: 'Remplacements faits', missed: 'Remplacé par d’autres',
   },
+  /** The page for phones. */
+  phone: {
+    whose: 'Quel horaire ?', search: 'Chercher', notFound: 'Rien trouvé.', other: 'Changer', today: 'Aujourd’hui', tomorrow: 'Demain', noLessons: 'Pas de cours', classAway: 'Classe absente',
+    weekBefore: 'Semaine précédente', weekAfter: 'Semaine suivante', hasChanges: 'avec changements', changesFor: 'Les changements ne sont connus que du {from} au {to}.', groups: 'Mes groupes', groupsHint: 'Touche les groupes dont tu ne fais pas partie.', asOf: 'État : {when}',
+  },
   newSchool: 'Nouvelle école',
   untisImport: 'Import Untis',
   weekdays: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],

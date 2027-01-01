@@ -1,7 +1,7 @@
-import { decodeText, demoSchool, emptySchool, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, isUntisFile, lessonTemplate, parseSchool, planCsv, schoolProblems, stringifySchool, type ImportNote, type ImportResult, type School } from 'bellwerk';
+import { canPublish, decodeText, demoSchool, emptySchool, exportGpu001, exportHtml, exportIcs, exportPhoneHtml, importFet, importLessonCsv, importUntis, isUntisFile, lessonTemplate, parseSchool, planCsv, schoolProblems, stringifySchool, type ImportNote, type ImportResult, type School } from 'bellwerk';
 import { useRef, useState } from 'react';
 import { useI18n, type I18n } from './i18n';
-import { currentSchool, download, fileName, update } from './store';
+import { currentSchool, download, fileName, printPage, update } from './store';
 
 export interface Importer {
   read: (files: FileList | null) => Promise<void>;
@@ -53,7 +53,10 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
   const { t, f, m, language } = i18n;
   const input = useRef<HTMLInputElement>(null);
   const [who, setWho] = useState('');
+  const [withTeachers, setWithTeachers] = useState(() => localStorage.getItem('bellwerk.phone.teachers') !== 'no');
   const base = fileName(school);
+  const phoneReady = school.plan.length > 0 && canPublish(school);
+  const phonePage = (): string => exportPhoneHtml(school, { messages: m, language, teachers: withTeachers });
   const calendarReady = !!school.termStart && !!school.termEnd && school.termStart <= school.termEnd && school.periods.every((p) => p.start && p.end);
   const replace = (next: () => void): void => void ((!school.lessons.length || window.confirm(f(t.replaceAsk, { name: school.name }))) && next());
   const setDate = (key: 'termStart' | 'termEnd' | 'weekAStart', value: string): void => void (value.length <= 10 && update((s) => { const { [key]: _, ...rest } = s; return value ? { ...rest, [key]: value } : rest; }));
@@ -117,6 +120,17 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
           ))}
         </ul>
         <HolidayForm />
+      </section>
+      <section>
+        <h2>{t.phoneTitle}</h2>
+        <p>{t.phoneText}</p>
+        <label className="check"><input type="checkbox" checked={withTeachers} onChange={(e) => { setWithTeachers(e.target.checked); localStorage.setItem('bellwerk.phone.teachers', e.target.checked ? 'yes' : 'no'); }} />{t.phoneTeachers}</label>
+        <div className="row">
+          <button className="primary" disabled={!phoneReady} onClick={() => download(`${base}-phone.html`, phonePage(), 'text/html')}>{t.phoneSave}</button>
+          <button disabled={!phoneReady} onClick={() => printPage(phonePage())}>{t.phoneLook}</button>
+        </div>
+        {!canPublish(school) && <p className="notice bad">{t.phoneNeeds}</p>}
+        <p className="muted">{t.phonePrivacy}</p>
       </section>
       <p className="muted">{t.privacy}</p>
     </div>

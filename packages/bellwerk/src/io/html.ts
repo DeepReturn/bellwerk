@@ -70,7 +70,7 @@ th:first-child{width:80px}th small{display:block;font-weight:400;color:#55606e}.
 export const page = (title: string, body: string, language: string): string =>
   `<!doctype html>\n<html lang="${escapeHtml(language)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body>\n${body}\n</body></html>\n`;
 
-const safeColor = (c: string | undefined): string => (c && /^#[0-9a-f]{3,8}$/i.test(c) ? ` style="--c:${c}"` : '');
+export const safeColor = (c: string | undefined): string => (c && /^#[0-9a-f]{3,8}$/i.test(c) ? ` style="--c:${c}"` : '');
 
 function grid(school: School, kind: ViewKind, id: string, m: Messages): string {
   const cells = cellsFor(school, kind, id);
