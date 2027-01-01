@@ -66,6 +66,11 @@ export const en = {
     duties: 'Break duty', afterPeriod: 'after period {period}', beforeSchool: 'before school', periodsAWeek: 'Periods a week', target: 'Target', difference: 'Difference',
     gaps: 'Free periods', days: 'Days', covered: 'Taught for others', missed: 'Taught by others',
   },
+  /** The page for phones. */
+  phone: {
+    whose: 'Whose timetable?', search: 'Search', notFound: 'Nothing found.', other: 'Change', today: 'Today', tomorrow: 'Tomorrow', noLessons: 'No lessons', classAway: 'Class is away',
+    weekBefore: 'Previous week', weekAfter: 'Next week', hasChanges: 'with changes', changesFor: 'Changes are only known from {from} to {to}.', groups: 'My groups', groupsHint: 'Tap the groups you are not in.', asOf: 'As of {when}',
+  },
   newSchool: 'New school',
   untisImport: 'Untis import',
   weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
