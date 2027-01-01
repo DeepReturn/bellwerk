@@ -56,7 +56,7 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
   const base = fileName(school);
   const calendarReady = !!school.termStart && !!school.termEnd && school.termStart <= school.termEnd && school.periods.every((p) => p.start && p.end);
   const replace = (next: () => void): void => void ((!school.lessons.length || window.confirm(f(t.replaceAsk, { name: school.name }))) && next());
-  const setDate = (key: 'termStart' | 'termEnd' | 'weekAStart', value: string): void => update((s) => { const { [key]: _, ...rest } = s; return value ? { ...rest, [key]: value } : rest; });
+  const setDate = (key: 'termStart' | 'termEnd' | 'weekAStart', value: string): void => void (value.length <= 10 && update((s) => { const { [key]: _, ...rest } = s; return value ? { ...rest, [key]: value } : rest; }));
   return (
     <div className="narrow-page files">
       <section>
@@ -137,8 +137,8 @@ function HolidayForm() {
       setTo('');
     }}>
       <label>{t.name}<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label>{t.from}<input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-      <label>{t.to}<input type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+      <label>{t.from}<input type="date" required max="9999-12-31" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+      <label>{t.to}<input type="date" min={from} max="9999-12-31" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       <button>{t.add}</button>
     </form>
   );

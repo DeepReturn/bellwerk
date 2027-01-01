@@ -20,6 +20,9 @@
 - The notes of the import, the table for filling in lessons and the Excel export are now in German, French and Italian too. The import reads the column titles of all four languages.
 - Fixed: when a substitute falls ill too, their lessons and break duties are open again. In A and B weeks, break duties only go to teachers who are at school that week.
 - Fixed: the FET import knows weekdays by their names, so a week that starts on Sunday gets the right dates. It also keeps the rooms of a finished timetable.
+- Fixed: undo while the planner runs stops it. Before, its result could land on the changed school, and the school was gone after a reload. A date with a five-digit year could do the same.
+- When a browser can no longer read its kept school, the start page offers it as a file instead of staying silent. Two open tabs no longer overwrite each other.
+- Fixed: number fields, the periods of a lesson and names found by search can be typed again without losing anything on the way. Removing a period moves absences and rules along. A sixth day can be reached in the timetable.
 - Fixed: the GPU001 export keeps period 0 and the real weekdays.
 
 ## 0.1.0 (2026-12-31)

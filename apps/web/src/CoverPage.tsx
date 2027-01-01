@@ -123,7 +123,7 @@ function AbsenceForm({ school, date }: { school: School; date: string }) {
     }}>
       <label>{t.absent}<select value={kind} onChange={(e) => { setKind(e.target.value as Absence['kind']); setRefId(''); }}><option value="teacher">{t.teacher}</option><option value="class">{t.class}</option><option value="room">{t.room}</option></select></label>
       <label>{t.name}<select required value={refId} onChange={(e) => setRefId(e.target.value)}><option value="" />{list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-      <label>{t.to}<input type="date" min={date} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+      <label>{t.to}<input type="date" min={date} max="9999-12-31" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       <label>{t.firstPeriod}<select value={first} onChange={(e) => setFirst(e.target.value)}><option value="">{t.wholeDay}</option>{school.periods.map((p, i) => <option key={i} value={i}>{p.name}</option>)}</select></label>
       <label>{t.lastPeriod}<select value={last} onChange={(e) => setLast(e.target.value)}><option value="">{t.wholeDay}</option>{school.periods.map((p, i) => <option key={i} value={i} disabled={first !== '' && i < Number(first)}>{p.name}</option>)}</select></label>
       <label>{t.reason}<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>

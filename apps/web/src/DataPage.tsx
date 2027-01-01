@@ -63,14 +63,16 @@ function Items({ school, kind }: { school: School; kind: ListKey }) {
     if (used && !window.confirm(f(t.removeAsk, { name: x.name, n: used }))) return;
     update((s) => removeItem(s, kind, x.id));
   };
-  const shown = list.filter((x) => x.id === openId || `${x.name} ${x.short ?? ''}`.toLowerCase().includes(search.toLowerCase()));
+  // A row that is being edited stays, even when its new name no longer fits the search.
+  const [editing, setEditing] = useState<string>();
+  const shown = list.filter((x) => x.id === openId || x.id === editing || `${x.name} ${x.short ?? ''}`.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <>
       <div className="row head"><h2>{t[kind]}</h2><span className="grow" /><input type="search" placeholder={t.search} aria-label={t.search} value={search} onChange={(e) => setSearch(e.target.value)} /><button className="primary" onClick={add}>{t.add}</button></div>
       <ul className="rows">
         {shown.map((x) => (
-          <li key={x.id} className={x.id === openId ? 'open' : ''}>
+          <li key={x.id} className={x.id === openId ? 'open' : ''} onFocus={() => setEditing(x.id)} onBlur={() => setEditing(undefined)}>
             <div className="line">
               {kind === 'subjects' && <input type="color" aria-label={t.color} value={/^#[0-9a-f]{6}$/i.test(x.color ?? '') ? x.color : '#7b8794'} onChange={(e) => patch(x.id, { color: e.target.value }, `color${x.id}`)} />}
               <input className="wide" aria-label={t.name} placeholder={t.name} autoFocus={x.id === openId && !x.name} value={x.name} onChange={(e) => patch(x.id, { name: e.target.value }, `name${x.id}`)} />
@@ -212,9 +214,15 @@ function Lessons({ school }: { school: School }) {
 
 function LessonForm({ school, lesson, patch }: { school: School; lesson: Lesson; patch: (c: (l: Lesson) => Lesson, tag?: string) => void }) {
   const { t } = useI18n();
-  const [blocks, setBlocks] = useState(formatBlocks(lesson.blocks));
-  const parsed = parseBlocks(blocks);
+  // Saved when the field is left: half a number would already take lessons out of the plan.
+  const [blocks, setBlocks] = useState<string>();
+  const parsed = parseBlocks(blocks ?? formatBlocks(lesson.blocks));
   const valid = parsed && parsed.every((b) => b <= school.periods.length);
+  const saveBlocks = (): void => {
+    if (!valid) return;
+    setBlocks(undefined);
+    if (parsed.join() !== lesson.blocks.join()) patch((l) => ({ ...l, blocks: parsed }));
+  };
   const audience = school.classes.flatMap((c) => [{ id: c.id, name: c.name }, ...(c.groups ?? []).map((g) => ({ id: `${c.id}/${g.id}`, name: `${c.name} / ${g.name}` }))]);
   const toKey = (a: Audience): string => (a.groupId ? `${a.classId}/${a.groupId}` : a.classId);
   const fromKey = new Map(school.classes.flatMap((c): [string, Audience][] => [[c.id, { classId: c.id }], ...(c.groups ?? []).map((g): [string, Audience] => [`${c.id}/${g.id}`, { classId: c.id, groupId: g.id }])]));
@@ -223,7 +231,7 @@ function LessonForm({ school, lesson, patch }: { school: School; lesson: Lesson;
       <div className="fields">
         <label>{t.subject}<select value={lesson.subjectId} onChange={(e) => patch((l) => ({ ...l, subjectId: e.target.value }))}>{school.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label>{t.blocks}
-          <input value={blocks} aria-invalid={!valid} onChange={(e) => { setBlocks(e.target.value); const b = parseBlocks(e.target.value); if (b && b.every((x) => x <= school.periods.length)) patch((l) => ({ ...l, blocks: b }), `blocks${lesson.id}`); }} />
+          <input value={blocks ?? formatBlocks(lesson.blocks)} aria-invalid={!valid} onChange={(e) => setBlocks(e.target.value)} onBlur={saveBlocks} onKeyDown={(e) => e.key === 'Enter' && saveBlocks()} />
         </label>
         <p className="muted">{t.blocksHint}</p>
         <label>{t.week}

@@ -246,6 +246,44 @@ await Promise.all([
     await page.getByRole('button', { name: 'Undo' }).click();
     await row(1).getByRole('button', { name: 'Wednesday 6, free' }).waitFor();
   }),
+  test('never loses a school: undo while planning, typing a value again, a broken save', async (page) => {
+    await page.getByRole('button', { name: 'Open the example school' }).click();
+    await nav(page, 'School');
+    await page.locator('.side .list').getByRole('button', { name: 'Lessons' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Plan timetable' }).click();
+    await page.getByRole('button', { name: 'Stop' }).waitFor();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('button', { name: 'Plan timetable' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Stop' }).count(), 0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('button', { name: 'Redo' }).click();
+
+    await page.getByRole('button', { name: 'Plan timetable' }).click();
+    await page.getByRole('button', { name: 'Improve plan' }).waitFor({ timeout: 40_000 });
+    await nav(page, 'School');
+    await page.locator('.side .list').getByRole('button', { name: 'Lessons' }).click();
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    const field = page.getByLabel('Periods per week');
+    const before = await field.inputValue();
+    await field.fill('');
+    await field.pressSequentially(before);
+    await field.press('Tab');
+    await status(page).filter({ hasText: kept }).waitFor();
+
+    await page.locator('.side .list').getByRole('button', { name: 'Teachers' }).click();
+    await page.getByLabel('Search').fill('Keller');
+    await page.getByLabel('Name', { exact: true }).fill('');
+    await page.getByLabel('Name', { exact: true }).pressSequentially('Beat Moser');
+    assert.equal(await page.getByLabel('Name', { exact: true }).inputValue(), 'Beat Moser');
+
+    await nav(page, 'Files');
+    await page.waitForTimeout(600);
+    await page.evaluate(() => localStorage.setItem('bellwerk.school', '{"name":"Old"}'));
+    await page.reload();
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('alert').getByRole('button').click()]);
+    assert.equal(await readFile(await file.path(), 'utf8'), '{"name":"Old"}');
+  }),
   test('builds a small school by hand', async (page) => {
     await page.getByRole('button', { name: 'Start empty' }).click();
     const list = page.locator('.side .list');
@@ -261,6 +299,7 @@ await Promise.all([
     await list.getByRole('button', { name: 'Lessons' }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByLabel('Periods per week').fill('1x2');
+    await page.getByLabel('Periods per week').press('Enter');
     await page.getByText('1x2', { exact: true }).waitFor();
     await page.getByLabel('Periods per week').fill('2+1+1');
     for (const name of ['1a', 'Ann', 'R1']) await page.locator('.pick-list').getByText(name, { exact: true }).click();

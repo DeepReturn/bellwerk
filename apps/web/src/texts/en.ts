@@ -20,6 +20,7 @@ export const en = {
   planAsk: '{n} substitutions are entered from today on. If lessons move, they may no longer fit. Plan anyway?',
   replaceAsk: 'Open this instead of “{name}”? You can undo it.', imported: '{classes} classes, {teachers} teachers and {lessons} lessons read.', changedNote: 'Read in a different form', skippedNote: 'Left out', privacy: 'Everything stays on this computer. Bellwerk has no server and sends nothing anywhere.',
   excelFile: 'Bellwerk can’t read Excel files directly. In Excel, save the table as CSV and open that file.',
+  language: 'Language', unreadable: 'The school that this browser kept can’t be read any more. Save it as a file before you go on, and report the problem.',
   storageFull: 'This browser can’t keep the school for next time. Save it as a file.', welcome: 'School timetables, planned on your own computer', welcomeText: 'Enter lessons, teachers and rooms. Bellwerk finds a plan without clashes, shows what stands in the way when there is none, and finds substitutes when someone is ill.', begin: 'Start empty', sourceCode: 'Free and open source',
   icsNeeds: 'Calendars need term dates and a start and end time for every period.', noLessons: 'Add classes, teachers and lessons first, or open a file.', details: 'Details', done: 'Done', selectOne: 'Pick one on the left.',
   duties: 'Break duty', staff: 'Staff', shareOut: 'Share out open duties', addPost: 'Add place', place: 'Place, such as school yard', when: 'Break', people: 'People', dayPick: 'Days', clear: 'Clear',
