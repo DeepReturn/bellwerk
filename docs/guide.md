@@ -28,7 +28,7 @@ Open **<https://deepreturn.github.io/bellwerk/>**. You don't need an account. Ch
 - Clearing the browser data also deletes the school.
 - On a shared computer, the next person can see everything.
 
-**So click "Save file" at the top right every time you finish working.** That file is your backup. You can also use it to continue on another computer: **Files** → **Choose files**.
+So click **Save file** at the top right every time you finish working. That file is your backup. You can also use it to continue on another computer: **Files** → **Choose files**.
 
 The arrow ↶ at the top right takes back a mistake. It only works while the page stays open.
 
@@ -39,7 +39,7 @@ The quickest way to learn Bellwerk is our small practice school: 4 classes, 10 t
 1. Open [example-lessons.csv](guide/example-lessons.csv) and download it with the arrow icon at the top right ("Download raw file").
 2. In Bellwerk, click **Open or import a file** and choose the file.
 
-Bellwerk says "4 classes, 10 teachers and 49 lessons read." The button **Open the example school** shows a larger school that is already filled in.
+Bellwerk says "4 classes, 10 teachers and 49 lessons read." At the top, it says "109 not placed" in red. That is correct, because nothing is planned yet. The button **Open the example school** shows a larger school that is already filled in.
 
 ### Step 1: Days and periods
 
@@ -47,10 +47,10 @@ Open **School** and enter the name of the school on the left. Then click **Days 
 
 ![Days and periods with the start and end of every period](guide/en/times.png)
 
-- Enter the start and end of every period. Without them you can't make calendars later.
-- Tick **Long break after it** for every long break and **before lunch**. Otherwise Bellwerk puts double lessons across the break.
+- Enter the start and end of every period. Without them you can't make calendars later. The times of the practice school are in the picture.
+- Tick **Long break after it** for the period before every long break and for the last period before lunch, in the example for periods 2 and 5. The tick belongs to the period right above it. Otherwise Bellwerk puts double lessons across the break.
 
-**Don't enter lunch as a period.** In the example, period 5 ends at 11:50 and period 6 starts at 13:30. If you enter lunch as a period of its own and leave it empty, it counts as a free period. At the start, free periods are forbidden for classes.
+**Don't enter lunch as a period.** In the example, period 5 ends at 11:50 and period 6 starts at 13:30. If you enter lunch as a period of its own and leave it empty, it counts as a free period, a gap between two lessons. Such gaps are forbidden for classes unless you change the rules.
 
 ### Step 2: Who can't come when?
 
@@ -60,7 +60,7 @@ Under **Classes**, **Teachers** and **Rooms**, **Details** opens a small week. C
 
 For the practice school:
 
-- Block Wednesday afternoon (periods 6 to 8) for class 1a. Then click **Block these times for all classes too**.
+- Block Wednesday afternoon (periods 6 to 8) for class 1a. Then click **Block these times for all classes too**. There is no confirmation. To check, open **Details** for another class.
 - Block all of Friday for Claire Rochat.
 
 Only block what is truly impossible. For "rather not" there are wishes, see step 4.
@@ -83,12 +83,12 @@ Only block what is truly impossible. For "rather not" there are wishes, see step
 
 ### Step 4: The rules
 
-**Rules** starts with five common rules. Choose more at the top right under **Add rule**.
+**Rules** starts with five common rules. Choose more at the top right in the list **Add rule**. Some appear twice, once for classes and once for teachers.
 
 ![The rules, with the new rule Afternoons, at most at the bottom](guide/en/rules.png)
 
 - **Required** rules must be kept. Each one makes it harder to find a plan.
-- **Wishes** are kept where possible. The **Weight** says how important one is, from 1 to 10.
+- A **Wish** is kept where possible. The **Weight** says how important it is, from 1 to 10.
 
 To practise, add the rule **Afternoons, at most** for teachers, with **From period** 6 and **At most** 3.
 
@@ -100,12 +100,12 @@ Click **Plan timetable**. The practice school is ready within seconds. Large sch
 
 ![The finished timetable of class 1a](guide/en/plan.png)
 
-The result is at the top. Green means no clashes and all required rules kept. On the left you switch between classes, teachers and rooms. Your plan will look different from our picture, because every run finds another one. The colours differ too: you can change them under **School** → **Subjects**.
+The result is at the top. Green means no clashes and all required rules kept. On the left you switch between classes, teachers and rooms. Your plan will look different from our picture, because every run finds another one. After the import, all subjects are also grey. Choose colours under **School** → **Subjects**.
 
 The two buttons at the top right do different things:
 
 - **Improve plan** continues from the current plan.
-- **Plan timetable** starts again from scratch. Only locked lessons stay where they are.
+- **Plan timetable** starts again from scratch. Only locked lessons (see step 6) stay where they are.
 
 ### Step 6: Adjust by hand
 
@@ -119,7 +119,7 @@ Click a lesson. Every time in the week now shows whether the lesson can go there
 
 Point at a time to see the reason on the right. Click to move the lesson there. Clicking red moves it too and causes a clash. Use ↶ to go back.
 
-**Lock** keeps a lesson where it is.
+**Lock** keeps a lesson where it is when you plan again. You can still move it by hand.
 
 ### When it doesn't work out
 
@@ -149,9 +149,9 @@ One row is one subject for one class or group:
 - **class**, **subject**, **teacher** and **periods** are needed. The rest is optional. The titles must be in the first row.
 - Separate several classes, teachers or rooms with a comma. A slash separates too: the class `1/2` would become two classes.
 - Always write names exactly the same. "S. Meier" and "Sandra Meier" become two people.
-- **week** is empty, `A` or `B`.
+- **week** usually stays empty. Only lessons that take place every other week have `A` or `B`.
 
-Save the table as CSV. In Excel, choose **Save As** and then **CSV UTF-8**. Bellwerk can't read a normal Excel file (.xlsx). If it says "The table needs a column for …", a required title is missing in the first row.
+Save the table as CSV. In Excel, choose **Save As** and then **CSV UTF-8**. Bellwerk can't read a normal Excel file (.xlsx). If it says "The table needs a column for: …", a required title is missing in the first row.
 
 You can use our [practice file](guide/example-lessons.csv) as a template. **Files** also has an **Empty lesson table**. It contains a few sample rows that you need to delete.
 
@@ -168,20 +168,20 @@ Untis can write its data as text files. Look in Untis under **File** → **Impor
 | GPU003, 004, 005, 006 | classes, teachers, rooms, subjects | recommended, otherwise you only see short names |
 | GPU016.TXT | time requests | recommended |
 
-Don't rename the files. In Bellwerk, choose **all files together**. One after the other doesn't work, because every import replaces the one before.
+Don't rename the files. In Bellwerk, click **Choose files** and select all the files at once. One after the other doesn't work, because every import replaces the one before.
 
 ![The message after an Untis import](guide/en/untis.png)
 
 The text files don't contain everything. Check these afterwards:
 
 - **Groups and A/B weeks are missing.** If two half classes have lessons at the same time, Bellwerk reports clashes ("class with two lessons at once"), as in the picture. Create groups in the class and assign them to the lessons. Lessons that share one number in Untis are split into groups automatically.
-- **Time requests:** −3 becomes "blocked", −2 and −1 become wishes. Positive values are left out.
+- **Time requests:** −3 becomes "blocked". For teachers and classes, −2 and −1 become wishes. Everything else is left out, such as positive values and requests for whole days or subjects.
 - **Planning rules** from Untis are missing. You start with the five common rules.
 - **Period times** are missing.
 
 ### From FET
 
-Choose your normal FET file (`.fet`). Bellwerk reads classes, groups, teachers, rooms, activities, locked times and many rules. Rules about buildings and activity tags, for example, are missing. After the import, everything missing is listed under **Left out**.
+Choose your normal FET file (`.fet`). Bellwerk reads classes, groups, teachers, rooms, activities, locked times and many rules. Rules about buildings, for example, are missing. After the import, everything missing is listed under **Left out**.
 
 After any import, open **Staff** and compare the periods of each teacher with your own numbers. That is the quickest way to notice if something is missing.
 
@@ -190,7 +190,7 @@ After any import, open **Staff** and compare the periods of each teacher with yo
 Open **Substitutions** and choose the date at the top.
 
 1. Under **Absent**, choose a teacher, a class (on a trip, for example) or a room.
-2. Choose the name. For several days, set **To**. For part of a day, set **From period** and **To period**.
+2. Choose the name. The absence starts on the date at the top. For several days, set **To** to the last day. For part of a day, set **From period** and **To period**.
 3. Click **Add absence**. The lessons affected appear below, all marked **Open**.
 4. Click **Fill in proposals**. Bellwerk enters someone who is free for every lesson. If nobody is free, the lesson stays open.
 5. **Check every proposal.** **Change** shows who else could do it and why.
@@ -205,7 +205,7 @@ Bellwerk **notifies nobody**. Call or write to people as you do now. **Print lis
 
 **Privacy:** the field **Reason** is optional. The printed list doesn't show the reason, but the saved Bellwerk file contains it. Don't write illnesses there.
 
-If a **class** is absent, its lessons drop out. Its teachers are then preferred as substitutes.
+If a **class** is absent, its lessons drop out and don't appear in the list. Its teachers are then preferred as substitutes.
 
 For several days, go through them one by one: change the date, fill in the proposals, check.
 
@@ -215,14 +215,13 @@ You plan **Break duty** on the page with that name: add a place, then click **Sh
 
 ## 5. Sharing the plan
 
-Everything is under **Files**, in **Save and share**.
+Everything is under **Files**, in **Save and share**. Except for the Bellwerk file, this only works once a timetable is planned.
 
 ![The Files page with all formats for sharing](guide/en/files.png)
 
 | Button | What it's for |
 | --- | --- |
 | **All timetables as a page to print** | for the staff, for printing or as a PDF |
-| **Calendar for one person or class** | `.ics` file for Outlook, Google or a phone |
 | **Table for Excel** | for further work |
 | **Untis format GPU001** | for programs that read the timetable from Untis |
 | **Bellwerk file** | your backup, or for another person who continues planning |
@@ -233,9 +232,9 @@ Everything is under **Files**, in **Save and share**.
 
 It contains the timetables and names of all teachers. Before you put it on the school's website, find out whether you may show this in public. Otherwise, print only the pages of the classes as a PDF.
 
-**Calendars** need the start and end of every period, and the first and last date under **Term**. If you have A and B weeks, also fill in **A day in an A week**. Three things to know:
+**A calendar** for Outlook, Google or a phone is under **Calendar for one person or class**: choose the person or class and click **.ics**. It needs the start and end of every period, and the first and last day of school under **Term**. If you have A and B weeks, also fill in **A day in an A week**. Three things to know:
 
-- First enter the **Holidays**, right below the term. For a single day, **From** is enough. The calendar then shows no lessons on those days, and the substitutions treat them as days without school. Bellwerk doesn't know any holidays by itself.
+- First enter the **Holidays**, right below the term. Each entry needs a **Name**. For a single day, leave **To** empty. The calendar then shows no lessons on those days, and the substitutions treat them as days without school. Bellwerk doesn't know any holidays by itself.
 - The file is a snapshot. It contains the substitutions entered so far, but later changes don't arrive by themselves.
 - There is one file per person or class. The browser version can't make all of them at once.
 

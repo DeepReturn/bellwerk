@@ -39,7 +39,7 @@ Am schnellsten lernen Sie Bellwerk mit unserer kleinen Übungsschule kennen: 4 K
 1. Öffnen Sie [beispiel-unterricht.csv](guide/beispiel-unterricht.csv) und laden Sie die Datei mit dem Pfeil-Symbol oben rechts («Download raw file») herunter.
 2. Klicken Sie in Bellwerk auf **Datei öffnen oder importieren** und wählen Sie die Datei.
 
-Bellwerk meldet: «4 Klassen, 10 Lehrpersonen und 49 Unterrichtseinträge gelesen.» Der Knopf **Beispielschule öffnen** zeigt eine grössere Schule, die schon fertig erfasst ist.
+Bellwerk meldet: «4 Klassen, 10 Lehrpersonen und 49 Unterrichtseinträge gelesen.» Oben steht rot «109 nicht eingeplant». Das ist richtig so, denn es ist noch nichts berechnet. Der Knopf **Beispielschule öffnen** zeigt eine grössere Schule, die schon fertig erfasst ist.
 
 ### Schritt 1: Tage und Zeiten
 
@@ -47,20 +47,20 @@ Bellwerk meldet: «4 Klassen, 10 Lehrpersonen und 49 Unterrichtseinträge gelese
 
 ![Tage und Zeiten mit Beginn und Ende jeder Lektion](guide/de/times.png)
 
-- Tragen Sie Beginn und Ende jeder Lektion ein. Ohne diese Zeiten gibt es später keine Kalender.
-- Setzen Sie bei jeder grossen Pause und **vor dem Mittag** das Häkchen **Danach grosse Pause**. Sonst legt Bellwerk Doppellektionen über die Pause.
+- Tragen Sie Beginn und Ende jeder Lektion ein. Ohne diese Zeiten gibt es später keine Kalender. Die Zeiten der Übungsschule stehen im Bild.
+- Setzen Sie das Häkchen **Danach grosse Pause** bei der Lektion vor jeder grossen Pause und bei der letzten Lektion vor dem Mittag, im Beispiel bei der 2. und der 5. Es gehört zur Lektion direkt darüber. Sonst legt Bellwerk Doppellektionen über die Pause.
 
-**Den Mittag nicht als Lektion erfassen.** Im Beispiel endet die 5. Lektion um 11:50 und die 6. beginnt um 13:30. Erfassen Sie den Mittag als eigene, leere Lektion, zählt er als Zwischenstunde. Zwischenstunden sind für Klassen zu Beginn verboten.
+**Den Mittag nicht als Lektion erfassen.** Im Beispiel endet die 5. Lektion um 11:50 und die 6. beginnt um 13:30. Erfassen Sie den Mittag als eigene, leere Lektion, zählt er als Zwischenstunde, also als Lücke zwischen zwei Lektionen. Solche Lücken sind für Klassen verboten, solange Sie die Regeln nicht ändern.
 
 ### Schritt 2: Wer kann wann nicht?
 
-Unter **Klassen**, **Lehrpersonen** und **Zimmer** öffnet **Details** eine kleine Woche. Klicken Sie die Zeiten an, die nie möglich sind. Sie werden rot. Sie können auch mit gedrückter Maustaste darüberfahren.
+Unter **Klassen**, **Lehrpersonen** und **Zimmer** öffnet **Details** eine kleine Wochenübersicht. Klicken Sie die Zeiten an, die nie möglich sind. Sie werden rot. Sie können auch mit gedrückter Maustaste darüberfahren.
 
 ![Die Klasse 1a mit gesperrtem Mittwochnachmittag](guide/de/class.png)
 
 Für die Übungsschule:
 
-- Sperren Sie bei der Klasse 1a den Mittwochnachmittag (Lektionen 6 bis 8). Klicken Sie dann auf **Diese Zeiten auch für alle anderen Klassen sperren**.
+- Sperren Sie bei der Klasse 1a den Mittwochnachmittag (Lektionen 6 bis 8). Klicken Sie dann auf **Diese Zeiten auch für alle anderen Klassen sperren**. Eine Bestätigung erscheint nicht. Zur Kontrolle öffnen Sie **Details** bei einer anderen Klasse.
 - Sperren Sie bei Claire Rochat den ganzen Freitag.
 
 Sperren Sie nur, was wirklich nie geht. Für «lieber nicht» gibt es Wünsche, siehe Schritt 4.
@@ -79,11 +79,11 @@ Unter **Unterricht** steht, wer was bei wem hat. Mit **Bearbeiten** ändern Sie 
 
 **Mehrere Zimmer** bei einem Eintrag heissen «eines davon», nicht «alle».
 
-**Halbklassen** legen Sie bei der Klasse unter **Details** → **Gruppen** an. Gruppen mit derselben **Einteilung** dürfen gleichzeitig Unterricht haben, sie müssen aber nicht. Sollen sie es immer, fügen Sie die Regel **Gleichzeitig** hinzu und wählen die beiden Einträge.
+**Halbklassen** legen Sie bei der Klasse unter **Details** → **Gruppen** an. Gruppen mit derselben **Einteilung** dürfen gleichzeitig Unterricht haben, sie müssen aber nicht. Sollen sie immer gleichzeitig Unterricht haben, fügen Sie unter **Regeln** die Regel **Gleichzeitig** hinzu und wählen die beiden Einträge.
 
 ### Schritt 4: Die Regeln
 
-Unter **Regeln** stehen zu Beginn fünf übliche Regeln. Weitere wählen Sie oben rechts unter **Regel hinzufügen**.
+Unter **Regeln** stehen zu Beginn fünf übliche Regeln. Weitere wählen Sie oben rechts in der Liste **Regel hinzufügen**. Manche stehen zweimal darin, einmal für Klassen und einmal für Lehrpersonen.
 
 ![Die Regeln, unten die neue Regel Nachmittage, höchstens](guide/de/rules.png)
 
@@ -100,12 +100,12 @@ Klicken Sie auf **Stundenplan berechnen**. Die Übungsschule ist in wenigen Seku
 
 ![Der fertige Stundenplan der Klasse 1a](guide/de/plan.png)
 
-Oben steht das Ergebnis. Grün heisst: keine Konflikte, alle Pflichtregeln eingehalten. Links wechseln Sie zwischen Klassen, Lehrpersonen und Zimmern. Ihr Plan sieht anders aus als auf unserem Bild, denn jede Berechnung findet einen anderen. Auch die Farben sind andere: Sie ändern sie unter **Schule** → **Fächer**.
+Oben steht das Ergebnis. Grün heisst: keine Konflikte, alle Pflichtregeln eingehalten. Links wechseln Sie zwischen Klassen, Lehrpersonen und Zimmern. Ihr Plan sieht anders aus als auf unserem Bild, denn jede Berechnung findet einen anderen. Nach dem Import sind ausserdem alle Fächer grau. Farben wählen Sie unter **Schule** → **Fächer**.
 
 Die beiden Knöpfe oben rechts tun nicht dasselbe:
 
 - **Plan verbessern** geht vom jetzigen Plan aus.
-- **Stundenplan berechnen** beginnt von vorn. Nur fixierte Lektionen bleiben, wo sie sind.
+- **Stundenplan berechnen** beginnt von vorn. Nur fixierte Lektionen (siehe Schritt 6) bleiben, wo sie sind.
 
 ### Schritt 6: Von Hand anpassen
 
@@ -119,7 +119,7 @@ Klicken Sie eine Lektion an. Jetzt zeigt jede Zeit, ob die Lektion dorthin passt
 
 Fahren Sie mit der Maus über eine Zeit, steht rechts der Grund. Ein Klick verschiebt die Lektion. Auch ein Klick auf Rot verschiebt sie und erzeugt einen Konflikt. Zurück geht es mit ↶.
 
-Was bleiben soll, halten Sie mit **Fixieren** fest.
+Was bei einer neuen Berechnung bleiben soll, halten Sie mit **Fixieren** fest. Von Hand lässt sich die Lektion weiterhin verschieben.
 
 ### Wenn es nicht aufgeht
 
@@ -127,7 +127,7 @@ Manchmal kann kein Plan funktionieren. Dann steht über dem Stundenplan, warum:
 
 ![Die Meldung So kann es nicht aufgehen mit vier Gründen](guide/de/impossible.png)
 
-Hier ist Claire Rochat nur noch an zwei Tagen da. Ihre vier Lektionen pro Klasse sollen aber an verschiedenen Tagen sein. Sie können ihr mehr Zeiten geben, zwei Doppellektionen daraus machen (`2+2`) oder die Regel **Über die Woche verteilen** lockern.
+Hier ist Claire Rochat nur noch an zwei Tagen da. Die vier Lektionen, die sie jeder Klasse gibt, sollen aber an verschiedenen Tagen sein. Sie können ihr mehr Zeiten geben, zwei Doppellektionen daraus machen (`2+2`) oder die Regel **Über die Woche verteilen** lockern.
 
 Erscheint keine solche Meldung und bleiben trotzdem Lektionen übrig, stehen diese unter dem Plan bei **Noch nicht eingeplant**. Dann hilft oft: **Plan verbessern**, eine Pflicht zum Wunsch machen oder mehr Zimmer zur Wahl geben.
 
@@ -149,9 +149,9 @@ Eine Zeile steht für ein Fach bei einer Klasse oder Gruppe:
 - Nötig sind **Klasse**, **Fach**, **Lehrperson** und **Lektionen**. Der Rest ist freiwillig. Die Titel müssen in der ersten Zeile stehen.
 - Mehrere Klassen, Lehrpersonen oder Zimmer trennen Sie mit Komma. Auch ein Schrägstrich trennt: Aus der Klasse `1/2` würden zwei Klassen.
 - Schreiben Sie Namen immer genau gleich. «S. Meier» und «Sandra Meier» werden zwei Personen.
-- **Woche** ist leer, `A` oder `B`.
+- **Woche** bleibt meistens leer. Nur bei Unterricht, der alle zwei Wochen stattfindet, steht `A` oder `B`.
 
-Speichern Sie die Tabelle als CSV, in Excel unter **Speichern unter** als **CSV UTF-8**. Eine normale Excel-Datei (.xlsx) kann Bellwerk nicht lesen. Meldet es «The table needs a column for …», fehlt in der ersten Zeile ein nötiger Titel.
+Speichern Sie die Tabelle als CSV, in Excel unter **Speichern unter** als **CSV UTF-8**. Eine normale Excel-Datei (.xlsx) kann Bellwerk nicht lesen. Meldet es «The table needs a column for: …», fehlt in der ersten Zeile ein nötiger Titel.
 
 Als Vorlage dient unsere [Übungsdatei](guide/beispiel-unterricht.csv). Unter **Dateien** gibt es auch **Leere Unterrichtstabelle**, aber mit englischen Titeln und Beispielzeilen, die Sie löschen müssen.
 
@@ -165,23 +165,23 @@ Untis kann seine Daten als Textdateien ausgeben. Sie finden das in Untis unter *
 | --- | --- | --- |
 | GPU002.TXT | Unterricht | nötig, um neu zu planen |
 | GPU001.TXT | bestehender Stundenplan | wenn Sie ihn weiterverwenden wollen |
-| GPU003, 004, 005, 006 | Klassen, Lehrpersonen, Räume, Fächer | empfohlen, sonst sehen Sie nur Kürzel |
+| GPU003, 004, 005, 006 | Klassen, Lehrpersonen, Zimmer, Fächer | empfohlen, sonst sehen Sie nur Kürzel |
 | GPU016.TXT | Zeitwünsche | empfohlen |
 
-Ändern Sie die Dateinamen nicht. Wählen Sie in Bellwerk **alle Dateien zusammen** aus. Einzeln nacheinander geht nicht, weil jeder Import den vorherigen ersetzt.
+Ändern Sie die Dateinamen nicht. Klicken Sie in Bellwerk auf **Dateien wählen** und wählen Sie alle Dateien zusammen aus. Einzeln nacheinander geht nicht, weil jeder Import den vorherigen ersetzt.
 
 ![Meldung nach einem Untis-Import](guide/de/untis.png)
 
 Die Textdateien enthalten nicht alles. Prüfen Sie danach:
 
 - **Gruppen und A/B-Wochen fehlen.** Haben zwei Halbklassen gleichzeitig Unterricht, meldet Bellwerk Konflikte («class with two lessons at once»), wie im Bild. Legen Sie bei der Klasse Gruppen an und weisen Sie diese dem Unterricht zu. Unterricht mit gemeinsamer Nummer in Untis wird automatisch in Gruppen aufgeteilt.
-- **Zeitwünsche:** −3 wird zu «gesperrt», −2 und −1 werden zu Wünschen. Positive Werte fallen weg.
+- **Zeitwünsche:** −3 wird zu «gesperrt». Bei Lehrpersonen und Klassen werden −2 und −1 zu Wünschen. Alles andere fällt weg, zum Beispiel positive Werte und Wünsche für ganze Tage oder Fächer.
 - **Planungsregeln** aus Untis fehlen. Sie beginnen mit den fünf üblichen Regeln.
 - **Lektionszeiten** fehlen.
 
 ### Aus FET
 
-Wählen Sie Ihre normale FET-Datei (`.fet`) aus. Gelesen werden Klassen, Gruppen, Lehrpersonen, Zimmer, Aktivitäten, fixierte Zeiten und viele Regeln. Es fehlen zum Beispiel Regeln zu Gebäuden und zu Activity Tags. Was fehlt, steht nach dem Import unter **Weggelassen**.
+Wählen Sie Ihre normale FET-Datei (`.fet`) aus. Gelesen werden Klassen, Gruppen, Lehrpersonen, Zimmer, Aktivitäten, fixierte Zeiten und viele Regeln. Es fehlen zum Beispiel Regeln zu Gebäuden. Was fehlt, steht nach dem Import unter **Weggelassen**.
 
 Nach jedem Import gilt: Vergleichen Sie unter **Pensen** die Lektionen pro Lehrperson mit Ihren Zahlen. So fällt am schnellsten auf, wenn etwas fehlt.
 
@@ -190,7 +190,7 @@ Nach jedem Import gilt: Vergleichen Sie unter **Pensen** die Lektionen pro Lehrp
 Öffnen Sie **Vertretungen** und wählen Sie oben das Datum.
 
 1. Wählen Sie bei **Abwesend** eine Lehrperson, eine Klasse (zum Beispiel auf einem Ausflug) oder ein Zimmer.
-2. Wählen Sie den Namen. Fehlt jemand mehrere Tage, setzen Sie **Bis**. Fehlt jemand nur stundenweise, setzen Sie **Ab Lektion** und **Bis Lektion**.
+2. Wählen Sie den Namen. Die Abwesenheit beginnt am Datum, das oben steht. Fehlt jemand mehrere Tage, setzen Sie **Bis** auf den letzten Tag. Fehlt jemand nur für einzelne Lektionen, setzen Sie **Ab Lektion** und **Bis Lektion**.
 3. Klicken Sie auf **Abwesenheit eintragen**. Unten erscheinen die betroffenen Lektionen, alle **Offen**.
 4. Klicken Sie auf **Vorschläge übernehmen**. Bellwerk trägt für jede Lektion jemanden ein, der frei ist. Ist niemand frei, bleibt die Lektion offen.
 5. **Prüfen Sie jeden Vorschlag.** Mit **Ändern** sehen Sie, wer sonst noch könnte und warum.
@@ -199,13 +199,13 @@ Nach jedem Import gilt: Vergleichen Sie unter **Pensen** die Lektionen pro Lehrp
 
 Oben in der Liste steht, wer die Klasse kennt, das Fach unterrichtet und ohnehin in der Schule ist. «0 in 4 Wochen» zeigt, wie oft jemand zuletzt vertreten hat. Es kann auch jemand vorgeschlagen werden, der das Fach nicht unterrichtet. Statt einer Vertretung können Sie **Lektion streichen** oder **Selbststudium** wählen.
 
-Bellwerk **benachrichtigt niemanden**. Rufen Sie an oder schreiben Sie wie bisher. **Liste drucken** öffnet eine Seite für das Anschlagbrett oder als PDF:
+Bellwerk **benachrichtigt niemanden**. Rufen Sie an oder schreiben Sie wie bisher. **Liste drucken** öffnet eine Seite, die Sie für das Anschlagbrett drucken oder als PDF speichern können:
 
 ![Die gedruckte Vertretungsliste](guide/de/cover-list.png)
 
 **Zum Datenschutz:** Das Feld **Grund** ist freiwillig. Auf der gedruckten Liste steht der Grund nicht, in der gespeicherten Bellwerk-Datei aber schon. Schreiben Sie dort keine Krankheiten hinein.
 
-Ist eine **Klasse** abwesend, fällt ihr Unterricht weg. Ihre Lehrpersonen werden dann bevorzugt als Vertretung vorgeschlagen.
+Ist eine **Klasse** abwesend, fällt ihr Unterricht weg und erscheint nicht in der Liste. Die Lehrpersonen dieser Klasse werden dann bevorzugt als Vertretung vorgeschlagen.
 
 Mehrere Tage müssen Sie Tag für Tag durchgehen: Datum wechseln, Vorschläge übernehmen, prüfen.
 
@@ -215,14 +215,13 @@ Wer **Pausenaufsicht** hat, planen Sie auf der Seite mit diesem Namen: Ort hinzu
 
 ## 5. Den Plan weitergeben
 
-Alles dazu steht unter **Dateien** bei **Speichern und weitergeben**.
+Alles dazu steht unter **Dateien** bei **Speichern und weitergeben**. Ausser der Bellwerk-Datei geht das erst, wenn ein Stundenplan berechnet ist.
 
 ![Die Seite Dateien mit allen Formaten zum Weitergeben](guide/de/files.png)
 
 | Knopf | Wofür |
 | --- | --- |
 | **Alle Stundenpläne als Seite zum Drucken** | für das Kollegium, zum Drucken oder als PDF |
-| **Kalender für eine Person oder Klasse** | `.ics`-Datei für Outlook, Google oder das Handy |
 | **Tabelle für Excel** | zum Weiterverarbeiten, mit englischen Spaltentiteln |
 | **Untis-Format GPU001** | für Programme, die den Stundenplan aus Untis lesen |
 | **Bellwerk-Datei** | Ihre Sicherung, oder für eine andere Person, die weiterplant |
@@ -231,17 +230,17 @@ Alles dazu steht unter **Dateien** bei **Speichern und weitergeben**.
 
 ![Die Seite zum Drucken](guide/de/print.png)
 
-Darin stehen die Pläne und Namen aller Lehrpersonen. Klären Sie, ob Sie das öffentlich zeigen dürfen, bevor Sie die Datei auf die Website stellen. Sonst drucken Sie nur die Seiten der Klassen als PDF.
+Darin stehen die Pläne und Namen aller Lehrpersonen. Klären Sie, ob Sie das öffentlich zeigen dürfen, bevor Sie die Datei auf die Website der Schule stellen. Wenn nicht, drucken Sie nur die Seiten der Klassen als PDF.
 
-**Für Kalender** braucht es Beginn und Ende jeder Lektion und unter **Semester** das erste und letzte Datum. Gibt es A- und B-Wochen, tragen Sie auch **Ein Tag in einer A-Woche** ein. Drei Dinge sollten Sie wissen:
+**Einen Kalender** für Outlook, Google oder das Handy bekommen Sie unter **Kalender für eine Person oder Klasse**: Wählen Sie die Person oder Klasse und klicken Sie auf **.ics**. Dafür braucht es Beginn und Ende jeder Lektion und unter **Semester** den ersten und letzten Schultag. Gibt es A- und B-Wochen, tragen Sie auch **Ein Tag in einer A-Woche** ein. Drei Dinge sollten Sie wissen:
 
-- Tragen Sie zuerst **Ferien und Feiertage** ein, gleich unter dem Semester. Für einen einzelnen Tag reicht das Feld **Von**. An diesen Tagen stehen dann keine Lektionen im Kalender, und auch bei den Vertretungen ist keine Schule. Bellwerk kennt von sich aus keine Feiertage.
+- Tragen Sie zuerst **Ferien und Feiertage** ein, gleich unter dem Semester. Jeder Eintrag braucht einen **Namen**. Für einen einzelnen Tag lassen Sie **Bis** leer. An diesen Tagen stehen dann keine Lektionen im Kalender, und auch bei den Vertretungen gelten sie als schulfrei. Bellwerk kennt von sich aus keine Feiertage.
 - Die Datei ist eine Momentaufnahme. Bereits eingetragene Vertretungen sind drin, spätere Änderungen kommen nicht von selbst an.
 - Es gibt eine Datei pro Person oder Klasse. Alle auf einmal geht im Browser nicht.
 
 ## 6. Was Sie verwirren könnte
 
-- **«Hier gibt es nichts zu tun», obwohl oben Rot steht.** Rechts stehen nur die offenen Punkte der gerade gewählten Klasse oder Person. Meist steht dort auch, bei wem die anderen sind. Links zeigt eine rote Zahl, wo etwas offen ist.
+- **«Hier gibt es nichts zu tun», obwohl oben Rot steht.** Rechts stehen nur die offenen Punkte der gerade gewählten Klasse oder Person. Meist steht dort auch, bei wem die übrigen offenen Punkte sind. Links zeigt eine rote Zahl, wo etwas offen ist.
 - **Englische Wörter.** Die Hinweise nach einem Import, die leere Unterrichtstabelle und die Spaltentitel der Tabelle für Excel sind noch englisch. Bei Gruppen aus einer Tabelle steht als Einteilung «groups». Das können Sie so lassen.
 - **«Liste drucken» tut nichts.** Der Browser hat vermutlich das neue Fenster blockiert. Erlauben Sie Pop-ups für diese Seite.
 - **«30.5 Lektionen» bei einer Klasse.** Unterricht alle zwei Wochen zählt halb, und Lektionen von Gruppen sind in dieser Zahl nicht dabei.
@@ -258,4 +257,4 @@ Sie haben Bellwerk mit den Daten Ihrer Schule ausprobiert? Das hilft uns am meis
 
 ---
 
-Die Bilder zeigen Bellwerk Anfang Januar 2027. Die Übungsschule und alle Namen sind erfunden. Untis ist eine Marke der Untis GmbH. Bellwerk hat keine Verbindung zu Untis GmbH oder FET.
+Die Bilder zeigen Bellwerk Anfang Januar 2027. Die Übungsschule und alle Namen sind erfunden. Untis ist eine Marke der Untis GmbH. Bellwerk hat keine Verbindung zur Untis GmbH oder zu FET.
