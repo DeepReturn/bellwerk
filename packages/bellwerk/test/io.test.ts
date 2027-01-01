@@ -104,12 +104,17 @@ describe('FET files', () => {
       c('MinDaysBetweenActivities', `${id(1, 4)}<MinDays>2</MinDays>`),
       c('ActivitiesOccupyMaxTimeSlotsFromSelection', `${id(1, 3, 4)}${slot('Mo', '08:00')}<Max_Number_of_Occupied_Time_Slots>0</Max_Number_of_Occupied_Time_Slots>`),
       c('ActivitiesMaxSimultaneousInSelectedTimeSlots', `${id(1, 2, 3)}${everything}<Max_Number_of_Simultaneous_Activities>2</Max_Number_of_Simultaneous_Activities>`),
+      c('TeachersMaxGapsPerDay', '<Max_Gaps>0</Max_Gaps>'),
+      c('TeacherMinDaysPerWeek', '<Teacher_Name>Ann</Teacher_Name><Minimum_Days_Per_Week>2</Minimum_Days_Per_Week>'),
+      c('TeacherIntervalMaxDaysPerWeek', '<Teacher_Name>Ann</Teacher_Name><Interval_Start_Hour>10:00</Interval_Start_Hour><Interval_End_Hour></Interval_End_Hour><Max_Days_Per_Week>1</Max_Days_Per_Week>'),
+      c('TeacherIntervalMaxDaysPerWeek', '<Teacher_Name>Ann</Teacher_Name><Interval_Start_Hour>08:00</Interval_Start_Hour><Interval_End_Hour>10:00</Interval_End_Hour><Max_Days_Per_Week>1</Max_Days_Per_Week>'),
       c('StudentsSetMaxHoursDaily', '<Students>1</Students><Maximum_Hours_Daily>2</Maximum_Hours_Daily>'),
       c('StudentsSetNotAvailableTimes', '<Students>1</Students><Not_Available_Time><Day>Tu</Day><Hour>08:00</Hour></Not_Available_Time>'),
     ].join('');
     const { school, notes } = importFet(FET.replace('<ConstraintSomethingNew>', `${extra}<ConstraintSomethingNew>`));
     expect(schoolProblems(school)).toEqual([]);
-    expect(notes.map((n) => n.what)).toEqual(['SomethingNew']);
+    // An interval that ends before the last period is no afternoon.
+    expect(notes.map((n) => n.what).sort()).toEqual(['SomethingNew', 'TeacherIntervalMaxDaysPerWeek']);
     const rule = (type: string) => school.rules.filter((r) => r.type === type).map((r) => [r.on, r.params]);
     expect(rule('lessons.sameTime')).toContainEqual([{ lessonIds: ['l1', 'l3'], blocksOf: { l1: [1] } }, {}]);
     expect(rule('lessons.sameDay')).toEqual([[{ lessonIds: ['l1', 'l4'], blocksOf: { l1: [0] } }, {}]]);
@@ -119,6 +124,9 @@ describe('FET files', () => {
     expect(rule('lessons.notOnSameDay')).toEqual([[{ lessonIds: ['l1', 'l4'], blocksOf: { l1: [0] } }, { days: 2 }]]);
     expect(rule('lessons.maxAtTimes')).toEqual([[{ lessonIds: ['l1', 'l3', 'l4'], blocksOf: { l1: [0] } }, { max: 0, slots: [[0, 0]] }]]);
     expect(rule('lessons.maxAtOnce')).toEqual([[{ lessonIds: ['l1', 'l3'] }, { max: 2 }]]);
+    expect(rule('teacher.maxGapsPerDay')).toEqual([[undefined, { max: 0 }]]);
+    expect(rule('teacher.minDays')).toEqual([[{ teacherIds: ['t-ann'] }, { min: 2 }]]);
+    expect(rule('teacher.maxAfternoons')).toEqual([[{ teacherIds: ['t-ann'] }, { from: 2, max: 1 }]]);
     expect(rule('class.maxPerDay')).toEqual([[{ classIds: school.classes.map((x) => x.id) }, { max: 2 }]]);
     expect(school.classes.map((x) => x.blocked)).toEqual([[[1, 0]], [[1, 0]]]);
   });

@@ -6,7 +6,7 @@
 
 Bellwerk is an open source alternative to timetabling programs such as Untis. Enter lessons, teachers and rooms, and it plans the week. It runs in the browser without an account or a server, and the school's data never leaves the computer.
 
-- **Plans the whole week.** Groups across classes, team teaching, double lessons, A and B weeks, several possible rooms, and 28 rules that can each be required or a wish.
+- **Plans the whole week.** Groups across classes, team teaching, double lessons, A and B weeks, several possible rooms, and 31 rules that can each be required or a wish.
 - **Says why it doesn't fit.** If a teacher has more periods than free times, or six classes need the only lab, Bellwerk names it instead of searching forever.
 - **Shows where a lesson can go.** Pick a lesson and every time in the week turns green, yellow or red, with the reason. Then drag it there.
 - **Handles sick calls.** Enter an absence and get ranked substitutes: who is free, knows the class, teaches the subject and has not stepped in too often. Then print the list.

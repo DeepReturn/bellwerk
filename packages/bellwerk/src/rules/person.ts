@@ -111,6 +111,22 @@ export const personRules: PersonRule<any>[] = [
     },
   }),
   personRule({
+    type: 'teacher.maxGapsPerDay',
+    scope: 'teacher',
+    params: { max: amount(1, 10) },
+    check(view, { max }, report) {
+      let bad = 0;
+      for (let d = 0; d < view.days; d++) {
+        const over = view.gaps(d) - max;
+        if (over > 0) {
+          bad += over;
+          report?.(view.gapSlots(d), over);
+        }
+      }
+      return bad;
+    },
+  }),
+  personRule({
     type: 'teacher.maxDays',
     scope: 'teacher',
     params: { max: amount(4, 7, 1) },
@@ -133,6 +149,37 @@ export const personRules: PersonRule<any>[] = [
           }
       }
       return over + extra * 0.25;
+    },
+  }),
+  personRule({
+    type: 'teacher.minDays',
+    scope: 'teacher',
+    params: { min: amount(3, 7, 1) },
+    check(view, { min }, report) {
+      let used = 0;
+      for (let d = 0; d < view.days; d++) if (view.count(d)) used++;
+      const missing = Math.max(0, min - used);
+      if (missing && report) report(Array.from({ length: view.days }, (_, d) => view.busySlots(d)).flat(), missing);
+      return missing;
+    },
+  }),
+  personRule({
+    type: 'teacher.maxAfternoons',
+    scope: 'teacher',
+    params: { from: { kind: 'period', default: 5 }, max: amount(3, 7) },
+    check(view, { from, max }, report) {
+      let used = 0;
+      let lessons = 0;
+      for (let d = 0; d < view.days; d++) {
+        if (view.last(d) < from) continue;
+        used++;
+        for (let p = from; p <= view.last(d); p++) if (view.busy(d, p)) lessons++;
+      }
+      const over = used - max;
+      if (over <= 0) return 0;
+      if (report) for (let d = 0; d < view.days; d++) if (view.last(d) >= from) report(view.busySlots(d).filter(([, p]) => p >= from));
+      // Fewer lessons in the afternoons bring the planner closer to a free one.
+      return over + (lessons - max) * 0.1;
     },
   }),
   personRule({

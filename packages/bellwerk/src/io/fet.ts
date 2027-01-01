@@ -21,12 +21,16 @@ interface FetActivity {
 /** Rules that FET has once for one person ("Teacher…") and once for all ("Teachers…"). */
 const PERSON_RULES: Record<string, { type: string; params: (c: XmlNode) => Record<string, number> }> = {
   MaxGapsPerWeek: { type: 'gaps', params: (c) => ({ max: num(c, 'Max_Gaps') }) },
+  MaxGapsPerDay: { type: 'maxGapsPerDay', params: (c) => ({ max: num(c, 'Max_Gaps') }) },
+  MinDaysPerWeek: { type: 'minDays', params: (c) => ({ min: num(c, 'Minimum_Days_Per_Week') }) },
   MaxDaysPerWeek: { type: 'maxDays', params: (c) => ({ max: num(c, 'Max_Days_Per_Week') }) },
   MaxHoursDaily: { type: 'maxPerDay', params: (c) => ({ max: num(c, 'Maximum_Hours_Daily') }) },
   MinHoursDaily: { type: 'minPerDay', params: (c) => ({ min: num(c, 'Minimum_Hours_Daily') }) },
   MaxHoursContinuously: { type: 'maxInARow', params: (c) => ({ max: num(c, 'Maximum_Hours_Continuously') }) },
   EarlyMaxBeginningsAtSecondHour: { type: 'startBy', params: (c) => ({ period: 0, lateDays: num(c, 'Max_Beginnings_At_Second_Hour') }) },
 };
+
+const TEACHERS_ONLY = new Set(['maxDays', 'minDays', 'maxGapsPerDay', 'maxAfternoons']);
 
 const num = (n: XmlNode, name: string): number => Number(text(n, name)) || 0;
 
@@ -36,6 +40,9 @@ export function importFet(xml: string): ImportResult {
   const notes = new Notes();
   const mode = text(root, 'Mode');
   if (mode && mode !== 'Official') notes.add('changed', `the "${mode}" mode, read as a plain week`);
+
+  // In this mode each FET day is a morning or an afternoon.
+  const halfDays = mode.startsWith('Mornings');
 
   const dayNames = children(child(root, 'Days_List'), 'Day').map((d) => text(d, 'Name'));
   const hourNames = children(child(root, 'Hours_List'), 'Hour').map((h) => text(h, 'Name'));
@@ -250,11 +257,15 @@ export function importFet(xml: string): ImportResult {
     const ids = texts(c, 'Activity_Id').filter((id) => activities.has(id));
 
     const person = /^(Teachers|Teacher|StudentsSet|Students)([A-Z]\w+)$/.exec(name);
-    const personRule = person ? PERSON_RULES[person[2]!] : undefined;
+    let personRule = person ? PERSON_RULES[person[2]!] : undefined;
+    // "At most so many days with lessons in this part of the day" is the afternoon rule when that part reaches to the end.
+    const from = hourIndex.get(text(c, 'Interval_Start_Hour'));
+    if (person?.[2] === 'IntervalMaxDaysPerWeek' && from !== undefined && !text(c, 'Interval_End_Hour'))
+      personRule = { type: 'maxAfternoons', params: () => ({ from, max: num(c, 'Max_Days_Per_Week') }) };
     if (person && personRule) {
       const teacher = person[1]!.startsWith('Teacher');
       const type = personRule.type === 'gaps' ? (teacher ? 'teacher.maxGaps' : 'class.noGaps') : `${teacher ? 'teacher' : 'class'}.${personRule.type}`;
-      if ((teacher && personRule.type === 'startBy') || (!teacher && personRule.type === 'maxDays')) skip();
+      if ((teacher && personRule.type === 'startBy') || (!teacher && TEACHERS_ONLY.has(personRule.type)) || (halfDays && personRule.type === 'minDays')) skip();
       else if (person[1] === 'Teacher') {
         const t = text(c, 'Teacher_Name') || text(c, 'Teacher');
         if (teacherIds.has(t)) addRule(c, type, personRule.params(c), { teacherIds: [teacherIds.get(t)] });
