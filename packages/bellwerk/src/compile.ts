@@ -327,7 +327,7 @@ function applyRequiredRules(
     const ok = new Uint8Array(c.days * c.periods);
     if (rule.type === 'lesson.onlyAt') for (const [d, p] of params.slots as Slot[]) ok[d * c.periods + p] = 1;
     else for (let d = 0; d < c.days; d++) for (let p = params.from as number; p <= (params.to as number); p++) ok[d * c.periods + p] = 1;
-    for (const id of targetLessons(school, rule))
+    for (const id of targetLessons(school, rule, lessonIndex))
       for (const ai of blocksOf(rule, lessonIndex.get(id)!)) {
         const a = c.activities[ai]!;
         const starts = a.starts.filter((s) => {
@@ -340,7 +340,7 @@ function applyRequiredRules(
   for (const rule of required) {
     if (rule.type === 'lesson.spread') {
       const days = resolveParams(getRule(rule.type)!, rule.params, school).days as number;
-      for (const id of targetLessons(school, rule)) {
+      for (const id of targetLessons(school, rule, lessonIndex)) {
         const blocks = blocksOf(rule, lessonIndex.get(id)!);
         const possible = new Set(blocks.flatMap((b) => [...daysOf(b)]));
         const spread = Math.max(...possible) - Math.min(...possible);
@@ -348,7 +348,7 @@ function applyRequiredRules(
         for (const x of blocks) for (const y of blocks) link(x, y, days);
       }
     } else if (rule.type === 'lessons.notOnSameDay' || rule.type === 'lessons.notAtSameTime') {
-      const groups = targetLessons(school, rule).map((id) => blocksOf(rule, lessonIndex.get(id)!));
+      const groups = targetLessons(school, rule, lessonIndex).map((id) => blocksOf(rule, lessonIndex.get(id)!));
       const all = groups.flat();
       const days = rule.type === 'lessons.notOnSameDay' ? (resolveParams(getRule(rule.type)!, rule.params, school).days as number) : 0;
       if (days) {
