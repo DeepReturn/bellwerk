@@ -1,3 +1,4 @@
+import { toUtc } from './dates.js';
 import type { School } from './model.js';
 
 export class SchoolFormatError extends Error {
@@ -26,7 +27,14 @@ const TEXTS = {
   holidays: ['name!'],
 } as const;
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Only real days: 31 February has the right shape but is none. */
+const isDate = (d: unknown): boolean => {
+  try {
+    return Number.isFinite(toUtc(d as string));
+  } catch {
+    return false;
+  }
+};
 
 /** Lists everything structurally wrong with a parsed document. Empty means it is safe to use. */
 export function schoolProblems(data: unknown): string[] {
@@ -55,7 +63,7 @@ export function schoolProblems(data: unknown): string[] {
   if (nDays > MAX_DAYS) out.push(`there are more than ${MAX_DAYS} days`);
   if (nPeriods > MAX_PERIODS) out.push(`there are more than ${MAX_PERIODS} periods`);
   for (const key of ['weekAStart', 'termStart', 'termEnd'] as const)
-    if (s[key] !== undefined && !ISO_DATE.test(s[key])) out.push(`"${key}" is not a date`);
+    if (s[key] !== undefined && !isDate(s[key])) out.push(`"${key}" is not a date`);
   for (const [key, fields] of Object.entries(TEXTS) as [keyof typeof TEXTS, readonly string[]][])
     (s[key] ?? []).forEach((item, i) => {
       for (const field of fields) {
@@ -95,6 +103,7 @@ export function schoolProblems(data: unknown): string[] {
       out.push(`class "${c.id}" has a broken group list`);
       continue;
     }
+    for (const g of c.groups ?? []) if (g.blocked !== undefined && (!Array.isArray(g.blocked) || !g.blocked.every(slotOk))) out.push(`group "${g.id}" of class "${c.id}" has a blocked time outside the week`);
     groups.set(c.id, new Set(c.groups?.map((g) => g.id)));
   }
   const blocks = new Map<string, number[]>();
@@ -136,14 +145,14 @@ export function schoolProblems(data: unknown): string[] {
   }
   for (const a of s.absences ?? []) {
     if (!['teacher', 'class', 'room'].includes(a.kind)) out.push(`absence "${a.id}" is of an unknown kind`);
-    if (!ISO_DATE.test(a.from) || !ISO_DATE.test(a.to)) out.push(`absence "${a.id}" has a broken date`);
+    if (!isDate(a.from) || !isDate(a.to)) out.push(`absence "${a.id}" has a broken date`);
   }
   for (const c of s.covers ?? []) {
-    if (!ISO_DATE.test(c.date)) out.push('a substitution has a broken date');
+    if (!isDate(c.date)) out.push('a substitution has a broken date');
     if (!lessons.has(c.lessonId)) out.push(`a substitution uses the unknown lesson "${c.lessonId}"`);
     if (c.teacherId !== undefined && !teachers.has(c.teacherId)) out.push(`a substitution uses the unknown teacher "${c.teacherId}"`);
   }
-  for (const h of s.holidays ?? []) if (!ISO_DATE.test(h.from) || !ISO_DATE.test(h.to)) out.push(`the holiday "${h.name}" has a broken date`);
+  for (const h of s.holidays ?? []) if (!isDate(h.from) || !isDate(h.to)) out.push(`the holiday "${h.name}" has a broken date`);
   const posts = new Set<string>();
   for (const p of s.dutyPosts ?? []) {
     if (typeof p.id !== 'string' || posts.has(p.id)) out.push(`the duty post "${String(p.id)}" has no id of its own`);
@@ -154,7 +163,7 @@ export function schoolProblems(data: unknown): string[] {
     if (p.people !== undefined && (!Number.isInteger(p.people) || p.people < 1 || p.people > 50)) out.push(`the duty post "${p.id}" needs a wrong number of people`);
   }
   for (const d of s.duties ?? []) if (!posts.has(d.postId) || !teachers.has(d.teacherId) || !slotOk([d.day, 0])) out.push('a break duty has an unknown post, teacher or day');
-  for (const d of s.dutyCovers ?? []) if (!posts.has(d.postId) || !teachers.has(d.teacherId) || !teachers.has(d.absentTeacherId) || !ISO_DATE.test(d.date)) out.push('a replaced break duty has an unknown post, teacher or date');
+  for (const d of s.dutyCovers ?? []) if (!posts.has(d.postId) || !teachers.has(d.teacherId) || !teachers.has(d.absentTeacherId) || !isDate(d.date)) out.push('a replaced break duty has an unknown post, teacher or date');
   return out;
 }
 

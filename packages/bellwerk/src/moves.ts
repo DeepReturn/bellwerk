@@ -18,6 +18,8 @@ export interface MoveOption {
   wishes: number;
   /** Room for each lesson that moves along, by lesson id. */
   rooms: Record<string, string | undefined>;
+  /** Block of each lesson that moves along. */
+  blocks: Record<string, number>;
 }
 
 /**
@@ -31,10 +33,12 @@ export function moveOptions(school: School, lessonId: string, block: number): Mo
   const index = c.activityOf[li]?.[block];
   if (index === undefined) return [];
   const a = c.activities[index]!;
-  const moving = new Set(a.parts.map((p) => school.lessons[p.lesson]!.id));
+  // The block of a lesson tied to this one can have another number.
+  const blocks = Object.fromEntries(a.parts.map((p) => [school.lessons[p.lesson]!.id, p.block]));
+  const moves = (p: Placement): boolean => blocks[p.lessonId] === p.block;
 
   const state = new State(c);
-  const others = loose.plan.filter((p) => !(moving.has(p.lessonId) && p.block === block));
+  const others = loose.plan.filter((p) => !moves(p));
   state.loadPlan(others);
   const evaluators = buildEvaluators(c, state);
   const mine = evaluators.ofActivity[index]!;
@@ -51,7 +55,7 @@ export function moveOptions(school: School, lessonId: string, block: number): Mo
   };
 
   const roomOffset = c.resources.length / c.weeks - school.rooms.length;
-  const current = new Map(school.plan.filter((p) => moving.has(p.lessonId) && p.block === block).map((p) => [p.lessonId, p]));
+  const current = new Map(school.plan.filter(moves).map((p) => [p.lessonId, p]));
   const starts = new Set(a.physicalStarts);
   const place = (s: number): MoveOption => {
     const clashes = new Set<string>();
@@ -85,7 +89,7 @@ export function moveOptions(school: School, lessonId: string, block: number): Mo
     state.place(index, s, picked);
     const cost = sum();
     state.remove(index);
-    return { day: Math.floor(s / c.periods), period: s % c.periods, clashes: [...clashes], impossible: !starts.has(s), noRoom, ...cost, rooms };
+    return { day: Math.floor(s / c.periods), period: s % c.periods, clashes: [...clashes], impossible: !starts.has(s), noRoom, ...cost, rooms, blocks };
   };
 
   const now = current.get(lessonId);
@@ -103,15 +107,17 @@ export function moveOptions(school: School, lessonId: string, block: number): Mo
 /** Moves a block, and everything tied to it, and returns the new plan. */
 export function applyMove(school: School, lessonId: string, block: number, option: MoveOption): Placement[] {
   const moving = Object.keys(option.rooms);
-  const old = new Map(school.plan.filter((p) => p.block === block && moving.includes(p.lessonId)).map((p) => [p.lessonId, p]));
-  const rest = school.plan.filter((p) => !(p.block === block && moving.includes(p.lessonId)));
+  const blocks = { ...option.blocks, [lessonId]: block };
+  const moves = (p: Placement): boolean => blocks[p.lessonId] === p.block;
+  const old = new Map(school.plan.filter(moves).map((p) => [p.lessonId, p]));
+  const rest = school.plan.filter((p) => !moves(p));
   return [
     ...rest,
     ...moving.map((id): Placement => {
       const lesson = school.lessons.find((l) => l.id === id)!;
       // Better a room that is taken, and shown as a clash, than none.
-      const roomId = option.rooms[id] ?? old.get(id)?.roomId ?? roomsFor(lesson, block)[0];
-      return { lessonId: id, block, day: option.day, period: option.period, ...(roomId ? { roomId } : {}), ...(old.get(id)?.locked ? { locked: true } : {}) };
+      const roomId = option.rooms[id] ?? old.get(id)?.roomId ?? roomsFor(lesson, blocks[id]!)[0];
+      return { lessonId: id, block: blocks[id]!, day: option.day, period: option.period, ...(roomId ? { roomId } : {}), ...(old.get(id)?.locked ? { locked: true } : {}) };
     }),
   ];
 }

@@ -34,7 +34,10 @@ export function workloads(school: School): Workload[] {
           if (p.day !== day || (l.week && l.week !== week)) continue;
           for (let k = 0; k < (l.blocks[p.block] ?? 1); k++) busy.add(p.period + k);
         }
-        if (busy.size) gaps += (Math.max(...busy) - Math.min(...busy) + 1 - busy.size) / 2;
+        // Like in the rules, blocked times are no gaps.
+        const [first, last] = [Math.min(...busy), Math.max(...busy)];
+        const off = new Set((t.blocked ?? []).filter(([d, p]) => d === day && p > first && p < last && !busy.has(p)).map(([, p]) => p));
+        if (busy.size) gaps += (last - first + 1 - busy.size - off.size) / 2;
       });
     const length = (c: { lessonId: string; block: number }): number => lessons.get(c.lessonId)?.blocks[c.block] ?? 0;
     const covers = (school.covers ?? []).filter((c) => !isVoid(school, c));

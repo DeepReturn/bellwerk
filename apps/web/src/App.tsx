@@ -78,10 +78,11 @@ export function App() {
     );
 
   const required = check.broken.filter((b) => b.required).length;
-  const bad = check.unplaced.length + check.clashes.length + check.blocked.length + required;
+  const clashes = check.clashes.length + check.blocked.length + check.acrossBreak.length;
+  const bad = check.unplaced.length + clashes + required;
   const status = [
     check.unplaced.length && f(t.nUnplaced, { n: check.unplaced.length }),
-    check.clashes.length + check.blocked.length && f(t.nClashes, { n: check.clashes.length + check.blocked.length }),
+    clashes && f(t.nClashes, { n: clashes }),
     required && f(t.nRequired, { n: required }),
   ].filter(Boolean);
 

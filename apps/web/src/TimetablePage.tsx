@@ -81,7 +81,7 @@ export function TimetablePage({ school, check, findings }: Props) {
   const clashing = useMemo(() => {
     const set = new Set<string>();
     for (const c of check.clashes) for (const l of c.lessonIds) set.add(`${l} ${c.day}:${c.period}`);
-    for (const b of check.blocked) set.add(`${b.lessonId} ${b.day}:${b.period}`);
+    for (const b of [...check.blocked, ...check.acrossBreak]) set.add(`${b.lessonId} ${b.day}:${b.period}`);
     return set;
   }, [check]);
   const badges = useMemo(() => {
@@ -89,6 +89,7 @@ export function TimetablePage({ school, check, findings }: Props) {
     const add = (id: string | undefined): void => void (id && n.set(id, (n.get(id) ?? 0) + 1));
     for (const c of check.clashes) add(c.id);
     for (const b of check.blocked) add(b.id);
+    for (const b of check.acrossBreak) lessons.get(b.lessonId)?.teacherIds.forEach(add);
     for (const b of check.broken) if (b.required) { add(b.who.teacherId); b.who.classIds?.forEach(add); }
     for (const u of check.unplaced) {
       const l = lessons.get(u.lessonId);
@@ -127,6 +128,7 @@ export function TimetablePage({ school, check, findings }: Props) {
   const problems = [
     ...check.clashes.filter((c) => c.id === current?.id).map((c) => `${school.days[c.day]!.name} ${school.periods[c.period]!.name}: ${c.lessonIds.map((l) => lessonLabel(school, l)).join(' / ')}`),
     ...check.blocked.filter((c) => c.id === current?.id).map((c) => `${school.days[c.day]!.name} ${school.periods[c.period]!.name}: ${lessonLabel(school, c.lessonId)}, ${t.blockedTime}`),
+    ...check.acrossBreak.filter((b) => cells.some((c) => c.lessonId === b.lessonId)).map((b) => `${school.days[b.day]!.name} ${school.periods[b.period]!.name}: ${lessonLabel(school, b.lessonId)}, ${t.acrossBreak}`),
     ...check.broken
       .filter((b) => b.who.teacherId === current?.id || b.who.classIds?.includes(current?.id ?? '') || b.who.lessonIds?.some((l) => cells.some((c) => c.lessonId === l)))
       .map((b) => {
@@ -142,6 +144,7 @@ export function TimetablePage({ school, check, findings }: Props) {
     const nameOf = (id: string): string | undefined => [...school.classes, ...school.teachers, ...school.rooms].find((x) => x.id === id)?.name;
     const names = [
       ...[...check.clashes, ...check.blocked].map((c) => nameOf(c.id)),
+      ...check.acrossBreak.map((b) => lessonLabel(school, b.lessonId)),
       ...check.broken.filter((b) => b.required).map(({ who }) => (who.lessonIds ? lessonLabel(school, who.lessonIds[0]!) : nameOf(who.teacherId ?? who.classIds?.[0] ?? ''))),
     ];
     const list = [...new Set(names.filter((n) => n !== undefined))];
