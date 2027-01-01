@@ -4,6 +4,7 @@
 
 - School holidays can be entered next to the term dates. Calendars, substitutions and break duties leave them out.
 - Blocked times of one class or teacher can be added to all others with one click, for example for a free Wednesday afternoon.
+- Planning again asks first when substitutions are entered for today or later.
 
 ## 0.2.0 (2027-01-01)
 

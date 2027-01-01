@@ -83,6 +83,14 @@ export function App() {
     required && f(t.nRequired, { n: required }),
   ].filter(Boolean);
 
+  const startPlanning = (keepPlan: boolean): void => {
+    const now = new Date().toLocaleDateString('sv');
+    const ahead = (school.covers ?? []).filter((c) => c.date >= now).length;
+    if (ahead && !window.confirm(f(t.planAsk, { n: ahead }))) return;
+    if (!keepPlan) setPage('timetable');
+    planner.start(school, keepPlan);
+  };
+
   return (
     <I18nContext value={i18n}>
       <header className="top">
@@ -113,8 +121,8 @@ export function App() {
           </>
         ) : (
           <>
-            {school.plan.length > 0 && <button disabled={!school.lessons.length} onClick={() => planner.start(school, true)}>{t.improve}</button>}
-            <button className="primary" disabled={!school.lessons.length} onClick={() => { setPage('timetable'); planner.start(school, false); }}>{t.plan}</button>
+            {school.plan.length > 0 && <button disabled={!school.lessons.length} onClick={() => startPlanning(true)}>{t.improve}</button>}
+            <button className="primary" disabled={!school.lessons.length} onClick={() => startPlanning(false)}>{t.plan}</button>
           </>
         )}
       </div>

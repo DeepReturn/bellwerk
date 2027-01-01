@@ -90,6 +90,10 @@ await Promise.all([
     await page.getByRole('button', { name: 'Fill in proposals' }).click();
     assert.equal(await page.locator('.chip.bad', { hasText: 'Open' }).count(), 0);
     if (shots) { await page.getByRole('button', { name: 'Change' }).first().click(); await page.screenshot({ path: `${shots}/substitutions.png` }); }
+    // The day before the absence, whenever this test runs. Planning again must ask first.
+    await page.evaluate(() => { Date.prototype.toLocaleDateString = () => '2027-01-04'; window.confirm = (m) => { window.asked = m; return false; }; });
+    await page.getByRole('button', { name: 'Plan timetable' }).click();
+    assert.match(await page.evaluate(() => window.asked), /substitutions are entered/);
     const [popup] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('button', { name: 'Print list' }).click()]);
     await popup.waitForLoadState();
     assert.match(await popup.locator('body').innerText(), /Beat Keller/);
