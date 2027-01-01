@@ -219,13 +219,14 @@ Wer **Pausenaufsicht** hat, planen Sie auf der Seite mit diesem Namen: Ort hinzu
 
 ## 5. Den Plan weitergeben
 
-Alles dazu steht unter **Dateien** bei **Speichern und weitergeben**. Ausser der Bellwerk-Datei geht das erst, wenn ein Stundenplan berechnet ist.
+Alles dazu steht unter **Dateien**, das meiste bei **Speichern und weitergeben**. Ausser der Bellwerk-Datei geht das erst, wenn ein Stundenplan berechnet ist.
 
 ![Die Seite Dateien mit allen Formaten zum Weitergeben](guide/de/files.png)
 
 | Knopf | Wofür |
 | --- | --- |
 | **Alle Stundenpläne als Seite zum Drucken** | für das Kollegium, zum Drucken oder als PDF |
+| **Seite fürs Handy speichern** | für Lernende, Eltern und Lehrpersonen, mit den Vertretungen |
 | **Tabelle für Excel** | zum Weiterverarbeiten |
 | **Untis-Format GPU001** | für Programme, die den Stundenplan aus Untis lesen |
 | **Bellwerk-Datei** | Ihre Sicherung, oder für eine andere Person, die weiterplant |
@@ -235,6 +236,16 @@ Alles dazu steht unter **Dateien** bei **Speichern und weitergeben**. Ausser der
 ![Die Seite zum Drucken](guide/de/print.png)
 
 Darin stehen die Pläne und Namen aller Lehrpersonen. Klären Sie, ob Sie das öffentlich zeigen dürfen, bevor Sie die Datei auf die Website der Schule stellen. Wenn nicht, drucken Sie nur die Seiten der Klassen als PDF.
+
+**Die Seite fürs Handy** zeigt allen den eigenen Stundenplan, Tag für Tag und mit den Vertretungen. Sie finden sie unten auf der Seite **Dateien** bei **Stundenpläne fürs Handy**.
+
+<img src="guide/de/phone.png" alt="Die Seite fürs Handy: links die Auswahl, rechts der Tag der Klasse 1b mit zwei Vertretungen" width="600">
+
+1. Entscheiden Sie, ob **Lehrpersonen können den eigenen Stundenplan nachsehen** angekreuzt bleibt. Ohne Häkchen gibt es nur die Pläne der Klassen. Die Namen der Lehrpersonen stehen auch dort.
+2. Schauen Sie die Seite mit **Zuerst ansehen** an.
+3. Klicken Sie auf **Seite fürs Handy speichern** und stellen Sie die Datei auf die Website der Schule. Wer sie öffnen kann, kann alles lesen. Ist sie nur für die Schule gedacht, gehört sie in einen geschützten Bereich.
+
+Bellwerk lädt nichts selbst hoch. **Ersetzen Sie die Datei nach jeder Änderung**, zum Beispiel wenn Sie am Morgen Vertretungen eingetragen haben. Die Seite enthält die Änderungen der nächsten vier Wochen. Gründe für Abwesenheiten stehen nicht darin.
 
 **Einen Kalender** für Outlook, Google oder das Handy bekommen Sie unter **Kalender für eine Person oder Klasse**: Wählen Sie die Person oder Klasse und klicken Sie auf **.ics**. Dafür braucht es Beginn und Ende jeder Lektion und unter **Semester** den ersten und letzten Schultag. Gibt es A- und B-Wochen, tragen Sie auch **Ein Tag in einer A-Woche** ein. Drei Dinge sollten Sie wissen:
 
@@ -252,7 +263,7 @@ Darin stehen die Pläne und Namen aller Lehrpersonen. Klären Sie, ob Sie das ö
 ## 7. Was noch nicht geht
 
 - Zwei Personen können nicht gleichzeitig am selben Plan arbeiten. Wer weiterplant, braucht die aktuelle Datei.
-- Es gibt keine App für Lernende oder Eltern und keine Nachrichten.
+- Bellwerk verschickt keine Nachrichten. Die Seite fürs Handy zeigt, was Sie zuletzt auf die Website gestellt haben.
 - Bei sehr engen Vorgaben können Lektionen übrig bleiben, auch wenn es vielleicht eine Lösung gäbe.
 
 ## Sagen Sie uns, was nicht passt

@@ -219,13 +219,14 @@ You plan **Break duty** on the page with that name: add a place, then click **Sh
 
 ## 5. Sharing the plan
 
-Everything is under **Files**, in **Save and share**. Except for the Bellwerk file, this only works once a timetable is planned.
+Everything is under **Files**, most of it in **Save and share**. Except for the Bellwerk file, this only works once a timetable is planned.
 
 ![The Files page with all formats for sharing](guide/en/files.png)
 
 | Button | What it's for |
 | --- | --- |
 | **All timetables as a page to print** | for the staff, for printing or as a PDF |
+| **Save page for phones** | for students, parents and teachers, with the substitutions |
 | **Table for Excel** | for further work |
 | **Untis format GPU001** | for programs that read the timetable from Untis |
 | **Bellwerk file** | your backup, or for another person who continues planning |
@@ -235,6 +236,16 @@ Everything is under **Files**, in **Save and share**. Except for the Bellwerk fi
 ![The page to print](guide/en/print.png)
 
 It contains the timetables and names of all teachers. Before you put it on the school's website, find out whether you may show this in public. Otherwise, print only the pages of the classes as a PDF.
+
+**The page for phones** shows everyone their own timetable, day by day and with the substitutions. You find it at the bottom of the **Files** page, under **Timetables for phones**.
+
+<img src="guide/en/phone.png" alt="The page for phones: the choice of timetables on the left, the day of class 1a with a substitution on the right" width="600">
+
+1. Decide whether **Teachers can look up their own timetable** stays ticked. Without the tick, there are only the timetables of the classes. These also contain the names of the teachers.
+2. Check the page with **Look at it first**.
+3. Click **Save page for phones** and put the file on your school's website. Everyone who can open it can read all of it. If it is only meant for your school, it belongs in a protected area.
+
+Bellwerk uploads nothing by itself. **Replace the file after every change**, for example when you have entered substitutions in the morning. The page contains the changes of the next four weeks. It doesn't contain the reasons for absences.
 
 **A calendar** for Outlook, Google or a phone is under **Calendar for one person or class**: choose the person or class and click **.ics**. It needs the start and end of every period, and the first and last day of school under **Term**. If you have A and B weeks, also fill in **A day in an A week**. Three things to know:
 
@@ -252,7 +263,7 @@ It contains the timetables and names of all teachers. Before you put it on the s
 ## 7. What doesn't work yet
 
 - Two people can't work on the same plan at the same time. Whoever continues needs the latest file.
-- There is no app for students or parents, and no messages.
+- Bellwerk sends no messages. The page for phones shows what you last put on the website.
 - With very tight requirements, lessons may be left over even if a solution might exist.
 
 ## Tell us what doesn't fit
