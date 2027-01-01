@@ -63,6 +63,7 @@ export function schoolProblems(data: unknown, m: Messages = en): string[] {
   const nPeriods = s.periods.length;
   if (!nDays) out.push(f.noDays);
   if (!nPeriods) out.push(f.noPeriods);
+  if (s.days.some((d) => d.weekday !== undefined && !(Number.isInteger(d.weekday) && d.weekday >= 1 && d.weekday <= 7))) out.push(f.badWeekday);
   if (nDays > MAX_DAYS) out.push(fillIn(f.tooManyDays, { max: MAX_DAYS }));
   if (nPeriods > MAX_PERIODS) out.push(fillIn(f.tooManyPeriods, { max: MAX_PERIODS }));
   for (const key of ['weekAStart', 'termStart', 'termEnd'] as const)
@@ -97,36 +98,36 @@ export function schoolProblems(data: unknown, m: Messages = en): string[] {
   for (const key of ['teachers', 'classes', 'rooms'] as const) {
     for (const item of s[key]) {
       if (item.blocked !== undefined && (!Array.isArray(item.blocked) || !item.blocked.every(slotOk)))
-        out.push(`"${item.id}" in "${key}" has a blocked time outside the week`);
+        out.push(fillIn(f.blockedOutside, { id: String(item.id), key }));
     }
   }
   const groups = new Map<string, Set<string>>();
   for (const c of s.classes) {
     if (c.groups !== undefined && (!Array.isArray(c.groups) || c.groups.some((g) => !isObj(g) || typeof g.id !== 'string' || (g.name !== undefined && typeof g.name !== 'string')))) {
-      out.push(`class "${c.id}" has a broken group list`);
+      out.push(fillIn(f.brokenGroups, { id: String(c.id) }));
       continue;
     }
-    for (const g of c.groups ?? []) if (g.blocked !== undefined && (!Array.isArray(g.blocked) || !g.blocked.every(slotOk))) out.push(`group "${g.id}" of class "${c.id}" has a blocked time outside the week`);
+    for (const g of c.groups ?? []) if (g.blocked !== undefined && (!Array.isArray(g.blocked) || !g.blocked.every(slotOk))) out.push(fillIn(f.groupBlockedOutside, { group: String(g.id), id: String(c.id) }));
     groups.set(c.id, new Set(c.groups?.map((g) => g.id)));
   }
   const blocks = new Map<string, number[]>();
   for (const l of s.lessons) {
     if (!subjects.has(l.subjectId)) out.push(fillIn(f.unknownSubject, { lesson: l.id, id: l.subjectId }));
-    if (!Array.isArray(l.teacherIds)) out.push(`lesson "${l.id}" has no teacher list`);
+    if (!Array.isArray(l.teacherIds)) out.push(fillIn(f.lessonNoTeachers, { lesson: String(l.id) }));
     else for (const t of l.teacherIds) if (!teachers.has(t)) out.push(fillIn(f.unknownTeacher, { lesson: l.id, id: t }));
-    if (!Array.isArray(l.audience)) out.push(`lesson "${l.id}" has no class list`);
+    if (!Array.isArray(l.audience)) out.push(fillIn(f.lessonNoClasses, { lesson: String(l.id) }));
     else
       for (const a of l.audience) {
         if (!isObj(a) || !classes.has(a.classId)) out.push(fillIn(f.unknownClass, { lesson: l.id, id: String(a?.classId) }));
         else if (a.groupId !== undefined && !groups.get(a.classId)?.has(a.groupId))
-          out.push(`lesson "${l.id}" uses the unknown group "${a.groupId}" of class "${a.classId}"`);
+          out.push(fillIn(f.unknownGroup, { lesson: String(l.id), group: String(a.groupId), id: String(a.classId) }));
       }
-    if (l.roomIds !== undefined && !Array.isArray(l.roomIds)) out.push(`lesson "${l.id}" has a broken room list`);
+    if (l.roomIds !== undefined && !Array.isArray(l.roomIds)) out.push(fillIn(f.lessonBrokenRooms, { lesson: String(l.id) }));
     else for (const r of l.roomIds ?? []) if (!rooms.has(r)) out.push(fillIn(f.unknownRoom, { lesson: l.id, id: r }));
     for (const r of Object.values(l.blockRoomIds ?? {}).flat()) if (!rooms.has(r)) out.push(fillIn(f.unknownRoom, { lesson: l.id, id: r }));
-    if (!Array.isArray(l.blocks) || !l.blocks.every((b) => Number.isInteger(b) && b > 0)) out.push(`lesson "${l.id}" has broken block lengths`);
+    if (!Array.isArray(l.blocks) || !l.blocks.every((b) => Number.isInteger(b) && b > 0)) out.push(fillIn(f.lessonBrokenBlocks, { lesson: String(l.id) }));
     else blocks.set(l.id, l.blocks);
-    if (l.week !== undefined && l.week !== 'A' && l.week !== 'B') out.push(`lesson "${l.id}" has the unknown week "${String(l.week)}"`);
+    if (l.week !== undefined && l.week !== 'A' && l.week !== 'B') out.push(fillIn(f.unknownWeek, { lesson: String(l.id), week: String(l.week) }));
   }
   const placed = new Set<string>();
   for (const p of s.plan) {
@@ -136,37 +137,37 @@ export function schoolProblems(data: unknown, m: Messages = en): string[] {
     else if (!slotOk([p.day, p.period]) || p.period + len > nPeriods) out.push(fillIn(f.planOutside, { block: key }));
     if (placed.has(key)) out.push(fillIn(f.planTwice, { block: key }));
     placed.add(key);
-    if (p.roomId !== undefined && !rooms.has(p.roomId)) out.push(`the plan uses the unknown room "${p.roomId}"`);
+    if (p.roomId !== undefined && !rooms.has(p.roomId)) out.push(fillIn(f.planUnknownRoom, { id: String(p.roomId) }));
   }
   for (const r of s.rules) {
-    if (typeof r.type !== 'string') out.push(`rule "${r.id}" has no type`);
+    if (typeof r.type !== 'string') out.push(fillIn(f.ruleNoType, { id: String(r.id) }));
     for (const key of ['teacherIds', 'classIds', 'lessonIds', 'subjectIds', 'blocks'] as const)
-      if (r.on?.[key] !== undefined && !Array.isArray(r.on[key])) out.push(`rule "${r.id}" has a broken "${key}"`);
+      if (r.on?.[key] !== undefined && !Array.isArray(r.on[key])) out.push(fillIn(f.ruleBroken, { id: String(r.id), key }));
     const only = isObj(r.on) ? r.on.blocksOf : undefined;
     if (only !== undefined && (!isObj(only) || !Object.values(only).every((b) => Array.isArray(b) && b.every((n) => Number.isInteger(n)))))
-      out.push(`rule "${r.id}" has a broken "blocksOf"`);
+      out.push(fillIn(f.ruleBroken, { id: String(r.id), key: 'blocksOf' }));
   }
   for (const a of s.absences ?? []) {
-    if (!['teacher', 'class', 'room'].includes(a.kind)) out.push(`absence "${a.id}" is of an unknown kind`);
-    if (!isDate(a.from) || !isDate(a.to)) out.push(`absence "${a.id}" has a broken date`);
+    if (!['teacher', 'class', 'room'].includes(a.kind)) out.push(fillIn(f.absenceKind, { id: String(a.id) }));
+    if (!isDate(a.from) || !isDate(a.to)) out.push(fillIn(f.absenceDate, { id: String(a.id) }));
   }
   for (const c of s.covers ?? []) {
-    if (!isDate(c.date)) out.push('a substitution has a broken date');
-    if (!lessons.has(c.lessonId)) out.push(`a substitution uses the unknown lesson "${c.lessonId}"`);
-    if (c.teacherId !== undefined && !teachers.has(c.teacherId)) out.push(`a substitution uses the unknown teacher "${c.teacherId}"`);
+    if (!isDate(c.date)) out.push(f.coverDate);
+    if (!lessons.has(c.lessonId)) out.push(fillIn(f.coverUnknownLesson, { id: String(c.lessonId) }));
+    if (c.teacherId !== undefined && !teachers.has(c.teacherId)) out.push(fillIn(f.coverUnknownTeacher, { id: String(c.teacherId) }));
   }
-  for (const h of s.holidays ?? []) if (!isDate(h.from) || !isDate(h.to)) out.push(`the holiday "${h.name}" has a broken date`);
+  for (const h of s.holidays ?? []) if (!isDate(h.from) || !isDate(h.to)) out.push(fillIn(f.holidayDate, { name: String(h.name) }));
   const posts = new Set<string>();
   for (const p of s.dutyPosts ?? []) {
-    if (typeof p.id !== 'string' || posts.has(p.id)) out.push(`the duty post "${String(p.id)}" has no id of its own`);
+    if (typeof p.id !== 'string' || posts.has(p.id)) out.push(fillIn(f.postNoId, { id: String(p.id) }));
     posts.add(p.id);
-    if (typeof p.name !== 'string') out.push(`the duty post "${p.id}" has no name`);
-    if (!Number.isInteger(p.after) || p.after < -1 || p.after >= nPeriods) out.push(`the duty post "${p.id}" is outside the day`);
-    if (p.days !== undefined && (!Array.isArray(p.days) || !p.days.every((d) => slotOk([d, 0])))) out.push(`the duty post "${p.id}" is on an unknown day`);
-    if (p.people !== undefined && (!Number.isInteger(p.people) || p.people < 1 || p.people > 50)) out.push(`the duty post "${p.id}" needs a wrong number of people`);
+    if (typeof p.name !== 'string') out.push(fillIn(f.postNoName, { id: String(p.id) }));
+    if (!Number.isInteger(p.after) || p.after < -1 || p.after >= nPeriods) out.push(fillIn(f.postOutside, { id: String(p.id) }));
+    if (p.days !== undefined && (!Array.isArray(p.days) || !p.days.every((d) => slotOk([d, 0])))) out.push(fillIn(f.postDay, { id: String(p.id) }));
+    if (p.people !== undefined && (!Number.isInteger(p.people) || p.people < 1 || p.people > 50)) out.push(fillIn(f.postPeople, { id: String(p.id) }));
   }
-  for (const d of s.duties ?? []) if (!posts.has(d.postId) || !teachers.has(d.teacherId) || !slotOk([d.day, 0])) out.push('a break duty has an unknown post, teacher or day');
-  for (const d of s.dutyCovers ?? []) if (!posts.has(d.postId) || !teachers.has(d.teacherId) || !teachers.has(d.absentTeacherId) || !isDate(d.date)) out.push('a replaced break duty has an unknown post, teacher or date');
+  for (const d of s.duties ?? []) if (!posts.has(d.postId) || !teachers.has(d.teacherId) || !slotOk([d.day, 0])) out.push(f.dutyUnknown);
+  for (const d of s.dutyCovers ?? []) if (!posts.has(d.postId) || !teachers.has(d.teacherId) || !teachers.has(d.absentTeacherId) || !isDate(d.date)) out.push(f.dutyCoverUnknown);
   return out;
 }
 

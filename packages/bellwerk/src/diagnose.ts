@@ -151,6 +151,8 @@ export function diagnose(school: School): Finding[] {
       if (l.blocks.length > days.size) add({ code: 'notEnoughDays', lessonId: l.id, needed: l.blocks.length, available: days.size });
     }
   }
+  // No real week is that long, and the steps below would take too much time.
+  if (c.slots > 1000) return out;
   const { starts, stuck } = possibleStarts(c, rules);
   // Whoever has a finding already needs no second one with the same cause.
   const told = new Set(out.flatMap((f) => ('id' in f ? [f.id] : 'ids' in f ? f.ids : [])));

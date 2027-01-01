@@ -101,7 +101,7 @@ export function removeTime(school: School, axis: 0 | 1, index: number): School {
     ...(school.absences && axis === 1 ? {
       absences: school.absences.flatMap((a) => {
         const next = { ...a, ...(a.firstPeriod === undefined ? {} : { firstPeriod: earlier(a.firstPeriod, false) }), ...(a.lastPeriod === undefined ? {} : { lastPeriod: earlier(a.lastPeriod, true) }) };
-        return (next.firstPeriod ?? 0) > (next.lastPeriod ?? Infinity) || (next.firstPeriod ?? 0) >= school.periods.length - 1 ? [] : [next];
+        return a.from === a.to && ((next.firstPeriod ?? 0) > (next.lastPeriod ?? Infinity) || (next.firstPeriod ?? 0) >= school.periods.length - 1) ? [] : [next];
       }),
     } : {}),
     ...(school.dutyPosts ? { dutyPosts: axis === 1 ? school.dutyPosts.map((p) => (p.after >= index ? { ...p, after: p.after - 1 } : p)) : school.dutyPosts.map((p) => (p.days ? { ...p, days: p.days.filter((d) => d !== index).map((d) => (d > index ? d - 1 : d)) } : p)) } : {}),
