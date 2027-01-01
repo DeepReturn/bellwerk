@@ -2,6 +2,7 @@ import { en, type Messages } from '../locales/en.js';
 import { emptySchool, type Group, type Lesson, type Placement, type School, type Slot } from '../model.js';
 import { defaultRules } from '../rules/index.js';
 import { parseCsv } from './csv.js';
+import { MAX_PERIODS } from '../validate.js';
 import { Ids, Notes, type ImportResult } from './report.js';
 
 /**
@@ -47,6 +48,8 @@ export function importUntis(files: NamedFile[], m: Messages = en): ImportResult 
   const periodNumbers = [...planRows.map((r) => Number(r[6])), ...requests.map((r) => Number(r[3])).filter((n, i) => n > 0 || Number(requests[i]![2]) > 0)];
   const firstPeriod = Math.min(1, ...periodNumbers);
   const lastPeriod = Math.max(8, ...periodNumbers);
+  // One wrong number must not ask for a week with millions of periods.
+  if (lastPeriod - firstPeriod >= MAX_PERIODS) throw new Error(`The files name a period outside 0 to ${MAX_PERIODS}`);
   const school: School = {
     ...emptySchool(m.untisImport),
     days: Array.from({ length: Math.min(7, maxDay) }, (_, i) => ({ name: m.weekdays[i]!, weekday: i + 1 })),
@@ -69,6 +72,7 @@ export function importUntis(files: NamedFile[], m: Messages = en): ImportResult 
   const blocksOf = (r: string[]): number[] => {
     // Lines after the first can carry 0 periods, see the notes on fields 2 to 4.
     const total = Math.round(Number(r[1]?.replace(',', '.'))) || 0;
+    if (total > MAX_PERIODS) throw new Error(`Lesson ${r[0]} in GPU002.TXT has more than ${MAX_PERIODS} periods a week`);
     const size = Number(r[29]) || 0;
     if (size > 1) return [...Array<number>(Math.floor(total / size)).fill(size), ...(total % size ? [total % size] : [])];
     const doubles = Math.min(Number(r[27]) || 0, Math.floor(total / 2));

@@ -13,7 +13,9 @@ export const addDays = (date: string, n: number): string => fromUtc(toUtc(date) 
 export const weekdayOf = (date: string): number => new Date(toUtc(date)).getUTCDay() || 7;
 export const mondayOf = (date: string): string => addDays(date, 1 - weekdayOf(date));
 
+/** Index of the day in the week plan, or -1 when there is no school: a free weekday or a holiday. */
 export function dayIndexOf(school: School, date: string): number {
+  if (school.holidays?.some((h) => h.from <= date && date <= h.to)) return -1;
   const weekday = weekdayOf(date);
   return school.days.findIndex((d) => d.weekday === weekday);
 }

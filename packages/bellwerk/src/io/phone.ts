@@ -47,6 +47,8 @@ export interface PhoneData {
   to: string;
   termStart?: string;
   termEnd?: string;
+  /** Days without school. */
+  holidays: { name: string; from: string; to: string }[];
   /** A Monday of an A week. */
   weekA?: string;
   weekdays: (number | undefined)[];
@@ -204,6 +206,7 @@ export function phoneData(school: School, options: PhoneOptions = {}): PhoneData
     to,
     ...(school.termStart ? { termStart: school.termStart } : {}),
     ...(school.termEnd ? { termEnd: school.termEnd } : {}),
+    holidays: (school.holidays ?? []).map((h) => ({ name: h.name, from: h.from, to: h.to })),
     ...(school.weekAStart ? { weekA: mondayOf(school.weekAStart) } : {}),
     weekdays: school.days.map((d) => d.weekday),
     periods: school.periods.map((p) => ({ name: p.name, ...(p.start ? { start: p.start } : {}), ...(p.end ? { end: p.end } : {}) })),

@@ -51,6 +51,14 @@ describe('the page for phones', () => {
     expect(Object.keys(phoneData(s, { now }).changes)).toEqual([monday, '2027-01-11']);
   });
 
+  it('knows the holidays', () => {
+    const s = school();
+    s.holidays = [{ name: 'Ski week', from: monday, to: '2027-01-08' }];
+    const data = phoneData(s, { now });
+    expect(data.holidays).toEqual(s.holidays);
+    expect(data.changes).toEqual({});
+  });
+
   it('hands over break duties', () => {
     const s = school();
     s.dutyPosts = [{ id: 'yard', name: 'Yard', after: 0 }];

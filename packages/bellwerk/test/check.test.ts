@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMove, checkPlan, demoSchool, describeFinding, diagnose, locales, moveOptions, parseSchool, SchoolFormatError, schoolProblems, stringifySchool } from '../src/index.js';
+import { applyMove, checkPlan, demoSchool, describeFinding, diagnose, importUntis, locales, moveOptions, parseSchool, SchoolFormatError, schoolProblems, stringifySchool } from '../src/index.js';
 import { at, tiny } from './helpers.js';
 
 describe('checkPlan', () => {
@@ -109,5 +109,30 @@ describe('files', () => {
     school.lessons[0]!.teacherIds = ['ghost'];
     school.plan = [at(school.lessons[1]!.id, 9, 0)];
     expect(() => parseSchool(stringifySchool(school))).toThrow(/ghost[\s\S]*outside the week/);
+  });
+});
+
+describe('files from others', () => {
+  const problemsAfter = (change: (s: any) => void): string[] => {
+    const s = JSON.parse(stringifySchool(demoSchool()));
+    change(s);
+    return schoolProblems(s);
+  };
+  it('refuses names that are not text, which the app could not show', () => {
+    expect(problemsAfter(() => {})).toEqual([]);
+    for (const change of [
+      (s: any) => (s.periods[0].name = { a: 1 }), (s: any) => delete s.days[0].name, (s: any) => (s.periods[0].start = 8),
+      (s: any) => (s.subjects[0].name = ['x']), (s: any) => (s.subjects[0].color = {}), (s: any) => (s.teachers[0].short = {}),
+      (s: any) => (s.classes.find((c: any) => c.groups).groups[0].name = {}), (s: any) => (s.termStart = {}),
+      (s: any) => (s.holidays = {}), (s: any) => (s.holidays = [{ from: '2027-01-04', to: '2027-01-04' }]), (s: any) => (s.holidays = [{ name: 'x', from: '2027-01-04' }]),
+      (s: any) => (s.rules[0].on = { classIds: 7 }), (s: any) => (s.absences = [{ id: 'a', kind: 7, refId: 'x', from: '2027-01-04', to: '2027-01-04' }]),
+    ]) expect(problemsAfter(change)).not.toEqual([]);
+  });
+  it('refuses a week too long to show', () => {
+    expect(problemsAfter((s) => (s.periods = Array.from({ length: 100_000 }, () => ({ name: 'x' }))))).toEqual(['there are more than 200 periods']);
+  });
+  it('stops at a wild number in an Untis file', () => {
+    expect(() => importUntis([{ name: 'GPU001.TXT', text: '1,"7a","AB","MA","R1",1,100000' }])).toThrow(/period outside/);
+    expect(() => importUntis([{ name: 'GPU002.TXT', text: '1,100000,,,"7a","AB","MA","R1"' }])).toThrow(/more than 200/);
   });
 });

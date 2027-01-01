@@ -94,6 +94,25 @@ await Promise.all([
     await popup.waitForLoadState();
     assert.match(await popup.locator('body').innerText(), /Beat Keller/);
   }),
+  test('enters holidays, which have no substitutions', async (page) => {
+    await planDemo(page);
+    await nav(page, 'Files');
+    const form = page.locator('.add-form');
+    await form.getByLabel('Name').fill('Ski week');
+    await form.getByLabel('From').fill('2027-02-08');
+    await form.getByLabel('To').fill('2027-02-12');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await page.getByText('2027-02-08 – 2027-02-12').waitFor();
+    if (shots) await page.screenshot({ path: `${shots}/holidays.png`, fullPage: true });
+    await nav(page, 'Substitutions');
+    await page.getByLabel('Date', { exact: true }).fill('2027-02-12');
+    await page.getByText('No school on this day.').waitFor();
+    await nav(page, 'Files');
+    await page.getByRole('button', { name: 'Remove Ski week' }).click();
+    await nav(page, 'Substitutions');
+    await page.getByLabel('Date', { exact: true }).fill('2027-02-12');
+    await page.getByRole('button', { name: 'Add absence' }).waitFor();
+  }),
   test('shares out break duties, replaces an absent teacher and sets targets', async (page) => {
     await planDemo(page);
     await nav(page, 'Break duty');
@@ -209,6 +228,20 @@ await Promise.all([
     await page.getByRole('tab', { name: 'Teachers' }).click();
     assert.deepEqual(await markers.locator('li').allTextContents(), ['Break duty: Office']);
   }),
+  test('copies blocked times to all classes and undoes it', async (page) => {
+    await page.getByRole('button', { name: 'Open the example school' }).click();
+    await nav(page, 'School');
+    await page.locator('.side .list').getByRole('button', { name: 'Classes' }).click();
+    const row = (i) => page.locator('.rows > li').nth(i);
+    await row(0).getByRole('button', { name: 'Details' }).click();
+    await row(0).getByRole('button', { name: 'Wednesday 6, free' }).click();
+    await row(0).getByRole('button', { name: 'Block these times for all classes too' }).click();
+    await row(1).getByRole('button', { name: 'Details' }).click();
+    await row(1).getByRole('button', { name: 'Wednesday 6, blocked' }).waitFor();
+    if (shots) await page.screenshot({ path: `${shots}/blocked.png` });
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await row(1).getByRole('button', { name: 'Wednesday 6, free' }).waitFor();
+  }),
   test('builds a small school by hand', async (page) => {
     await page.getByRole('button', { name: 'Start empty' }).click();
     const list = page.locator('.side .list');
@@ -223,6 +256,8 @@ await Promise.all([
     await page.getByRole('button', { name: 'Monday 1, blocked' }).waitFor();
     await list.getByRole('button', { name: 'Lessons' }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByLabel('Periods per week').fill('1x2');
+    await page.getByText('1x2', { exact: true }).waitFor();
     await page.getByLabel('Periods per week').fill('2+1+1');
     for (const name of ['1a', 'Ann', 'R1']) await page.locator('.pick-list').getByText(name, { exact: true }).click();
     await page.getByRole('button', { name: 'Plan timetable' }).click();
@@ -237,6 +272,8 @@ await Promise.all([
   test('imports Untis and FET files, reports errors and exports', async (page) => {
     await page.locator('input[type=file]').setInputFiles({ name: 'broken.fet', mimeType: 'text/xml', buffer: Buffer.from('<fet>') });
     await page.getByRole('alert').waitFor();
+    await page.locator('input[type=file]').setInputFiles({ name: 'lessons.xlsx', mimeType: 'application/zip', buffer: Buffer.from('PK') });
+    await page.getByRole('alert').filter({ hasText: 'save the table as CSV' }).waitFor();
     await page.locator('input[type=file]').setInputFiles([
       { name: 'GPU002.TXT', mimeType: 'text/plain', buffer: Buffer.from('1,3,3,3,"7a","M\xfcL","Ma","101"\r\n', 'latin1') },
       { name: 'GPU001.TXT', mimeType: 'text/plain', buffer: Buffer.from('1,"7a","M\xfcL","Ma","101",1,1\r\n1,"7a","M\xfcL","Ma","101",2,1\r\n1,"7a","M\xfcL","Ma","101",3,1\r\n', 'latin1') },
@@ -252,6 +289,10 @@ await Promise.all([
     await page.getByRole('button', { name: 'Stundenplan berechnen' }).waitFor();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `page is ${overflow}px too wide`);
+    for (const width of [1360, 900]) {
+      await page.setViewportSize({ width, height: 860 });
+      assert.ok(await page.getByRole('tablist').evaluate((x) => x.scrollWidth <= x.clientWidth), `tabs are cut off at ${width}px`);
+    }
   }, { viewport: { width: 390, height: 844 } }),
   test('publishes a page for phones with substitutions', async (page) => {
     // A Monday morning, so that the day has lessons ahead.
@@ -303,6 +344,18 @@ await Promise.all([
       await phone.locator('.chip').first().waitFor();
       await phone.screenshot({ path: `${shots}/phone.png` });
     }
+
+    // In the holidays the page says so and opens on the next school day.
+    const teaching = served;
+    served = teaching.replace('"holidays":[]', '"holidays":[{"name":"Ski week","from":"2027-01-04","to":"2027-01-08"}]');
+    assert.notEqual(served, teaching);
+    await phone.goto('about:blank');
+    await phone.goto(`${address}#class=7a`);
+    await phone.getByRole('heading', { name: 'Monday 11 January' }).waitFor();
+    await phone.getByRole('button', { name: 'Previous week' }).click();
+    await phone.getByText('Ski week').waitFor();
+    served = teaching;
+    await phone.goto('about:blank');
 
     // The choice is still there the next time, and groups can be turned off.
     await phone.goto(`${address}#class=7a`);

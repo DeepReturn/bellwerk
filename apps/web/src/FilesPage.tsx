@@ -1,4 +1,4 @@
-import { canPublish, decodeText, demoSchool, emptySchool, exportGpu001, exportHtml, exportIcs, exportPhoneHtml, importFet, importLessonCsv, importUntis, isUntisFile, lessonTemplate, parseSchool, planCsv, schoolProblems, stringifySchool, type ImportNote, type ImportResult, type Messages, type School } from 'bellwerk';
+import { canPublish, decodeText, demoSchool, emptySchool, exportGpu001, exportHtml, exportIcs, exportPhoneHtml, importFet, importLessonCsv, importUntis, isUntisFile, lessonTemplate, parseSchool, planCsv, schoolProblems, stringifySchool, type ImportNote, type ImportResult, type School } from 'bellwerk';
 import { useRef, useState } from 'react';
 import { useI18n, type I18n } from './i18n';
 import { currentSchool, download, fileName, printPage, update } from './store';
@@ -9,7 +9,8 @@ export interface Importer {
   result: { school: School; notes: ImportNote[] } | undefined;
 }
 
-async function readFiles(files: File[], m: Messages): Promise<ImportResult> {
+async function readFiles(files: File[], { t, m }: I18n): Promise<ImportResult> {
+  if (files.some((file) => /\.(xlsx?|xlsm|ods|numbers)$/i.test(file.name))) throw new Error(t.excelFile);
   const texts = await Promise.all(files.map(async (file) => ({ name: file.name, text: decodeText(new Uint8Array(await file.arrayBuffer())) })));
   const untis = texts.filter((x) => isUntisFile(x.name));
   if (untis.length) return importUntis(untis, m);
@@ -20,7 +21,8 @@ async function readFiles(files: File[], m: Messages): Promise<ImportResult> {
   return importLessonCsv(first.text, emptySchool(m.newSchool, m.weekdays));
 }
 
-export function useImporter({ t, f, m }: I18n, onDone: () => void): Importer {
+export function useImporter(i18n: I18n, onDone: () => void): Importer {
+  const { t, f } = i18n;
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<Importer['result']>();
   return {
@@ -31,7 +33,7 @@ export function useImporter({ t, f, m }: I18n, onDone: () => void): Importer {
       if (!list.length) return;
       setError(undefined);
       try {
-        const next = await readFiles(list, m);
+        const next = await readFiles(list, i18n);
         const problems = schoolProblems(next.school);
         if (problems.length) throw new Error(problems.slice(0, 5).join('\n'));
         const now = currentSchool();
@@ -107,6 +109,17 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
           <label>{t.to}<input type="date" value={school.termEnd ?? ''} onChange={(e) => setDate('termEnd', e.target.value)} /></label>
           <label>{t.weekA}<input type="date" value={school.weekAStart ?? ''} onChange={(e) => setDate('weekAStart', e.target.value)} /></label>
         </div>
+        <h3>{t.holidays}</h3>
+        <ul className="rows">
+          {(school.holidays ?? []).map((h, i) => (
+            <li key={i}><div className="line">
+              <b className="cell-subject">{h.name}</b>
+              <span className="muted grow">{h.from === h.to ? h.from : `${h.from} – ${h.to}`}</span>
+              <button className="quiet" aria-label={`${t.remove} ${h.name}`} onClick={() => update((s) => ({ ...s, holidays: s.holidays?.filter((x) => x !== h) }))}>×</button>
+            </div></li>
+          ))}
+        </ul>
+        <HolidayForm />
       </section>
       <section>
         <h2>{t.phoneTitle}</h2>
@@ -121,5 +134,26 @@ export function FilesPage({ school, importer, onNew }: { school: School; importe
       </section>
       <p className="muted">{t.privacy}</p>
     </div>
+  );
+}
+
+function HolidayForm() {
+  const { t } = useI18n();
+  const [name, setName] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  return (
+    <form className="row add-form" onSubmit={(e) => {
+      e.preventDefault();
+      update((s) => ({ ...s, holidays: [...(s.holidays ?? []), { name, from, to: to || from }].sort((a, b) => (a.from < b.from ? -1 : 1)) }));
+      setName('');
+      setFrom('');
+      setTo('');
+    }}>
+      <label>{t.name}<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label>{t.from}<input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+      <label>{t.to}<input type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+      <button>{t.add}</button>
+    </form>
   );
 }

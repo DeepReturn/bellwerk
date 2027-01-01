@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkPlan, decodeText, demoSchool, exportCoversHtml, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, lessonTemplate,
+  checkPlan, decodeText, demoSchool, formatBlocks, exportCoversHtml, exportGpu001, exportHtml, exportIcs, importFet, importLessonCsv, importUntis, lessonTemplate,
   parseBlocks, parseCsv, planCsv, schoolProblems, Solver, type School,
 } from '../src/index.js';
 import { at, tiny } from './helpers.js';
@@ -32,6 +32,8 @@ describe('lesson tables', () => {
     expect(parseCsv('a,"b, ""c"""\r\n1,"2\n3"\n')).toEqual([['a', 'b, "c"'], ['1', '2\n3']]);
     expect(decodeText(new Uint8Array([0x4d, 0xfc, 0x6c]))).toBe('Mül');
     expect([parseBlocks('3'), parseBlocks('2+1'), parseBlocks('0'), parseBlocks('x')]).toEqual([[1, 1, 1], [2, 1], undefined, undefined]);
+    expect([parseBlocks('1x2'), parseBlocks('2 × 2 + 1'), parseBlocks('3,0'), parseBlocks('1,5'), parseBlocks('61'), parseBlocks('2+')]).toEqual([[2], [2, 2, 1], [1, 1, 1], undefined, undefined, undefined]);
+    for (const blocks of [[2], [1], [1, 1], [2, 1, 1], [3, 3]]) expect(parseBlocks(formatBlocks(blocks))).toEqual(blocks);
   });
   it('defuses cells that a spreadsheet would run as a formula', () => {
     const school = tiny([{}]);
@@ -189,6 +191,9 @@ describe('exports', () => {
     expect(events({ teacherId: 't3' })).toEqual(['20270111T010000']);
     expect(events({ classId: 'a' })).toEqual(['20270104T010000', '20270105T010000', '20270111T010000']);
     expect(exportIcs(school, { classId: 'a' })).toContain('DTEND:20270104T024500');
+    school.holidays = [{ name: 'Ski week', from: '2027-01-11', to: '2027-01-12' }];
+    expect(events({ teacherId: 't3' })).toEqual([]);
+    expect(events({ classId: 'a' })).toEqual(['20270104T010000', '20270105T010000']);
     delete school.termEnd;
     expect(() => exportIcs(school, { classId: 'a' })).toThrow(/term/);
   });

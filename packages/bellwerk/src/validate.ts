@@ -8,6 +8,24 @@ export class SchoolFormatError extends Error {
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Far more than any real school week, yet few enough to draw on a page. */
+export const MAX_DAYS = 50;
+export const MAX_PERIODS = 200;
+
+/** Every field that is shown or printed as text. The ones marked with ! have to be there. */
+const TEXTS = {
+  days: ['name!'],
+  periods: ['name!', 'start', 'end'],
+  subjects: ['name', 'short', 'color'],
+  teachers: ['name!', 'short', 'email'],
+  classes: ['name!', 'short', 'homeRoomId'],
+  rooms: ['name!', 'short'],
+  lessons: ['note'],
+  absences: ['reason'],
+  covers: ['note'],
+  holidays: ['name!'],
+} as const;
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Lists everything structurally wrong with a parsed document. Empty means it is safe to use. */
@@ -23,7 +41,7 @@ export function schoolProblems(data: unknown): string[] {
     if (!Array.isArray(list)) out.push(`"${key}" is not a list`);
     else if (list.some((x) => !isObj(x))) out.push(`"${key}" contains something that is not an object`);
   }
-  for (const key of ['absences', 'covers', 'dutyPosts', 'duties', 'dutyCovers']) {
+  for (const key of ['absences', 'covers', 'dutyPosts', 'duties', 'dutyCovers', 'holidays']) {
     const list = data[key];
     if (list !== undefined && (!Array.isArray(list) || list.some((x) => !isObj(x)))) out.push(`"${key}" is not a list of objects`);
   }
@@ -34,6 +52,17 @@ export function schoolProblems(data: unknown): string[] {
   const nPeriods = s.periods.length;
   if (!nDays) out.push('there are no days');
   if (!nPeriods) out.push('there are no periods');
+  if (nDays > MAX_DAYS) out.push(`there are more than ${MAX_DAYS} days`);
+  if (nPeriods > MAX_PERIODS) out.push(`there are more than ${MAX_PERIODS} periods`);
+  for (const key of ['weekAStart', 'termStart', 'termEnd'] as const)
+    if (s[key] !== undefined && !ISO_DATE.test(s[key])) out.push(`"${key}" is not a date`);
+  for (const [key, fields] of Object.entries(TEXTS) as [keyof typeof TEXTS, readonly string[]][])
+    (s[key] ?? []).forEach((item, i) => {
+      for (const field of fields) {
+        const value = (item as unknown as Record<string, unknown>)[field.replace('!', '')];
+        if (typeof value !== 'string' && (value !== undefined || field.endsWith('!'))) out.push(`entry ${i + 1} in "${key}" needs a text as "${field.replace('!', '')}"`);
+      }
+    });
 
   const ids = (key: 'subjects' | 'teachers' | 'classes' | 'rooms' | 'lessons' | 'rules'): Set<string> => {
     const seen = new Set<string>();
@@ -56,14 +85,13 @@ export function schoolProblems(data: unknown): string[] {
     slot[0] >= 0 && slot[0] < nDays && slot[1] >= 0 && slot[1] < nPeriods;
   for (const key of ['teachers', 'classes', 'rooms'] as const) {
     for (const item of s[key]) {
-      if (typeof item.name !== 'string') out.push(`"${item.id}" in "${key}" has no name`);
       if (item.blocked !== undefined && (!Array.isArray(item.blocked) || !item.blocked.every(slotOk)))
         out.push(`"${item.id}" in "${key}" has a blocked time outside the week`);
     }
   }
   const groups = new Map<string, Set<string>>();
   for (const c of s.classes) {
-    if (c.groups !== undefined && (!Array.isArray(c.groups) || c.groups.some((g) => !isObj(g) || typeof g.id !== 'string'))) {
+    if (c.groups !== undefined && (!Array.isArray(c.groups) || c.groups.some((g) => !isObj(g) || typeof g.id !== 'string' || (g.name !== undefined && typeof g.name !== 'string')))) {
       out.push(`class "${c.id}" has a broken group list`);
       continue;
     }
@@ -100,17 +128,22 @@ export function schoolProblems(data: unknown): string[] {
   }
   for (const r of s.rules) {
     if (typeof r.type !== 'string') out.push(`rule "${r.id}" has no type`);
+    for (const key of ['teacherIds', 'classIds', 'lessonIds', 'subjectIds', 'blocks'] as const)
+      if (r.on?.[key] !== undefined && !Array.isArray(r.on[key])) out.push(`rule "${r.id}" has a broken "${key}"`);
     const only = isObj(r.on) ? r.on.blocksOf : undefined;
     if (only !== undefined && (!isObj(only) || !Object.values(only).every((b) => Array.isArray(b) && b.every((n) => Number.isInteger(n)))))
       out.push(`rule "${r.id}" has a broken "blocksOf"`);
   }
-  for (const a of s.absences ?? [])
+  for (const a of s.absences ?? []) {
+    if (!['teacher', 'class', 'room'].includes(a.kind)) out.push(`absence "${a.id}" is of an unknown kind`);
     if (!ISO_DATE.test(a.from) || !ISO_DATE.test(a.to)) out.push(`absence "${a.id}" has a broken date`);
+  }
   for (const c of s.covers ?? []) {
     if (!ISO_DATE.test(c.date)) out.push('a substitution has a broken date');
     if (!lessons.has(c.lessonId)) out.push(`a substitution uses the unknown lesson "${c.lessonId}"`);
     if (c.teacherId !== undefined && !teachers.has(c.teacherId)) out.push(`a substitution uses the unknown teacher "${c.teacherId}"`);
   }
+  for (const h of s.holidays ?? []) if (!ISO_DATE.test(h.from) || !ISO_DATE.test(h.to)) out.push(`the holiday "${h.name}" has a broken date`);
   const posts = new Set<string>();
   for (const p of s.dutyPosts ?? []) {
     if (typeof p.id !== 'string' || posts.has(p.id)) out.push(`the duty post "${String(p.id)}" has no id of its own`);

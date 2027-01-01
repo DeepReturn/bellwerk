@@ -74,6 +74,7 @@ export const PHONE_SCRIPT = `
   }
   function time(p, edge) { var x = d.periods[p]; return (x && x[edge]) || ''; }
 
+  function holiday(s) { return d.holidays.filter(function (h) { return h.from <= s && s <= h.to; })[0]; }
   function hidden() { return (me && me.kind === 'class' && saved.hidden && saved.hidden[me.name]) || []; }
   function classOf(l) { return l.audience.filter(function (a) { return a[0] === me.index && (a[1] === undefined || hidden().indexOf(d.classes[me.index].groups[a[1]]) < 0); }); }
   function audience(l) { return l.audience.map(function (a) { var c = d.classes[a[0]]; return a[1] === undefined ? c.name : c.name + ' / ' + c.groups[a[1]]; }).join(', '); }
@@ -82,7 +83,7 @@ export const PHONE_SCRIPT = `
   /** Everything on one date for the chosen class or teacher, changes included. */
   function items(s) {
     var day = d.weekdays.indexOf(weekday(s));
-    if (day < 0 || (d.termStart && s < d.termStart) || (d.termEnd && s > d.termEnd)) return [];
+    if (day < 0 || (d.termStart && s < d.termStart) || (d.termEnd && s > d.termEnd) || holiday(s)) return [];
     var w = week(s), out = [];
     d.lessons.forEach(function (l, i) {
       if (l.day !== day || (l.week && w && l.week !== w)) return;
@@ -131,7 +132,7 @@ export const PHONE_SCRIPT = `
     var over = items(s).every(function (x) { var end = x.duty ? '' : time(x.period + x.length - 1, 'end'); return end && end.length === 5 ? end <= clock : !!x.duty; });
     var first = over ? add(s, 1) : s;
     if (d.termStart && first < d.termStart) first = d.termStart;
-    for (var i = 0; i < 21; i++) if (items(add(first, i)).length) return add(first, i);
+    for (var i = 0; i < 70; i++) if (items(add(first, i)).length) return add(first, i);
     return s;
   }
 
@@ -245,7 +246,7 @@ export const PHONE_SCRIPT = `
       })));
       var list = items(date), near = date === today() ? t.today + ', ' : date === add(today(), 1) ? t.tomorrow + ', ' : '';
       parts.push(el('h2', { text: near + show(date, { weekday: 'long', day: 'numeric', month: 'long' }), 'aria-live': 'polite' }));
-      parts.push(list.length ? el('ul', { 'class': 'list' }, list.map(drawItem)) : el('p', { 'class': 'empty', text: t.noLessons }));
+      parts.push(list.length ? el('ul', { 'class': 'list' }, list.map(drawItem)) : el('p', { 'class': 'empty', text: holiday(date) ? holiday(date).name : t.noLessons }));
     } else {
       parts.push(drawGrid(days));
       // Breaks have no row in the grid.
