@@ -278,9 +278,12 @@ export const PHONE_SCRIPT = `
       parts.push(box);
     }
     parts.push(footer());
+    /* Drawing again replaces every button. Put the keyboard back on the one in the same place. */
+    var at = [].indexOf.call(app.querySelectorAll('button'), document.activeElement);
     app.textContent = '';
     app.appendChild(el('header', {}, [el('p', { text: d.school }), el('div', {}, [el('h1', { text: me.name }), el('button', { text: t.other, on: function () { me = null; draw(); } })])]));
     app.appendChild(el('main', {}, parts));
+    if (at >= 0 && app.querySelectorAll('button')[at]) app.querySelectorAll('button')[at].focus();
   }
 
   /** Phones keep pages for days. Ask the page's own address for a newer version, and load it if there is one. */
