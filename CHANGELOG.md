@@ -5,6 +5,7 @@
 - School holidays can be entered next to the term dates. Calendars, substitutions and break duties leave them out.
 - Blocked times of one class or teacher can be added to all others with one click, for example for a free Wednesday afternoon.
 - Planning again asks first when substitutions are entered for today or later.
+- The notes of the import, the table for filling in lessons and the Excel export are now in German, French and Italian too. The import reads the column titles of all four languages.
 
 ## 0.2.0 (2027-01-01)
 
