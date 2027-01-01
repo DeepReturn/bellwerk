@@ -28,6 +28,18 @@ describe('substitutions', () => {
     expect(openLessons(s, MONDAY)).toEqual([]);
   });
 
+  it('counts the first period on the first day and the last period on the last day', () => {
+    const s = school();
+    Object.assign(s.absences![0]!, { from: '2027-01-03', to: MONDAY, firstPeriod: 1 });
+    expect(openLessons(s, MONDAY).map((o) => o.lesson.id)).toEqual(['x']);
+    Object.assign(s.absences![0]!, { from: MONDAY, to: '2027-01-05' });
+    expect(openLessons(s, MONDAY)).toEqual([]);
+    s.absences![0] = { id: 'a', kind: 'teacher', refId: s.absences![0]!.refId, from: MONDAY, to: '2027-01-05', lastPeriod: -1 };
+    expect(openLessons(s, MONDAY).map((o) => o.lesson.id)).toEqual(['x']);
+    s.absences![0]!.to = MONDAY;
+    expect(openLessons(s, MONDAY)).toEqual([]);
+  });
+
   it('ranks only people who are free, with reasons', () => {
     const s = school();
     const [first, ...rest] = rankSubstitutes(s, openLessons(s, MONDAY)[0]!);

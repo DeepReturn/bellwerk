@@ -75,6 +75,7 @@ export const de: Messages = {
   imports: {
     missingColumns: 'In der Tabelle fehlen diese Spalten: {columns}',
     badRow: 'Zeile {row}: Fach oder Anzahl Lektionen fehlt',
+    badWeek: 'Zeile {row}: Woche «{week}» ist weder A noch B, die Lektion findet jede Woche statt',
     untisFiles: 'Es braucht GPU002.TXT (Unterricht) oder GPU001.TXT (Stundenplan)',
     untisPeriod: 'In den Dateien steht eine Lektion ausserhalb von 0 bis {max}',
     untisLong: 'Unterricht {number} in GPU002.TXT hat mehr als {max} Lektionen pro Woche',

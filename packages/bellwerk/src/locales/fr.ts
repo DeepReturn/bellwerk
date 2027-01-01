@@ -75,6 +75,7 @@ export const fr: Messages = {
   imports: {
     missingColumns: 'Il manque ces colonnes dans le tableau : {columns}',
     badRow: 'ligne {row} : branche ou nombre de périodes manquant',
+    badWeek: 'ligne {row} : la semaine « {week} » n’est ni A ni B, le cours a lieu chaque semaine',
     untisFiles: 'Il faut GPU002.TXT (cours) ou GPU001.TXT (horaire)',
     untisPeriod: 'Les fichiers contiennent une période hors de la plage 0 à {max}',
     untisLong: 'Le cours {number} dans GPU002.TXT a plus de {max} périodes par semaine',

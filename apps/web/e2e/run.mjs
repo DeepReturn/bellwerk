@@ -97,6 +97,12 @@ await Promise.all([
     const [popup] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('button', { name: 'Print list' }).click()]);
     await popup.waitForLoadState();
     assert.match(await popup.locator('body').innerText(), /Beat Keller/);
+    // Taking back the absence takes back what was decided only for it, a cancelled lesson too.
+    await page.getByRole('button', { name: 'Change' }).first().click();
+    await page.getByRole('button', { name: 'Cancel lesson' }).click();
+    await page.getByRole('button', { name: 'Remove Beat Keller' }).click();
+    await page.getByRole('button', { name: 'Remove Beat Keller' }).waitFor({ state: 'detached' });
+    assert.deepEqual(await page.locator('.rows li').allInnerTexts(), []);
   }),
   test('enters holidays, which have no substitutions', async (page) => {
     await planDemo(page);

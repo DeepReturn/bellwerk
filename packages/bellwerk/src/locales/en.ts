@@ -75,6 +75,7 @@ export const en = {
   imports: {
     missingColumns: 'The table needs a column for: {columns}',
     badRow: 'row {row}: no subject or no number of periods',
+    badWeek: 'row {row}: week "{week}" is neither A nor B, the lesson takes place every week',
     untisFiles: 'GPU002.TXT (lessons) or GPU001.TXT (timetable) is needed',
     untisPeriod: 'The files name a period outside 0 to {max}',
     untisLong: 'Lesson {number} in GPU002.TXT has more than {max} periods a week',

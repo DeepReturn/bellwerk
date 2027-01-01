@@ -38,6 +38,10 @@ describe('lesson tables', () => {
   it('speaks the language of the user', () => {
     const de = locales.de!;
     expect(importLessonCsv('Klasse;Fach;Lehrperson;Lektionen\n1a;Sport;Müller;viele\n', undefined, de).notes[0]!.what).toBe('Zeile 2: Fach oder Anzahl Lektionen fehlt');
+    expect(importLessonCsv('Klasse;Fach;Lehrperson;Lektionen\n\n1a;Sport;Müller;2\n;;;\n1a;Sport;Müller;viele\n', undefined, de).notes[0]!.what).toBe('Zeile 5: Fach oder Anzahl Lektionen fehlt');
+    const weeks = importLessonCsv('Class;Subject;Teacher;Periods;Week\n1a;A;X;1;Week A\n1a;B;X;1;B week\n1a;C;X;1;a\n1a;D;X;1;\n\n1a;E;X;1;both\n1a;F;X;1;A/B\n');
+    expect(weeks.school.lessons.map((l) => l.week)).toEqual(['A', 'B', 'A', undefined, undefined, undefined]);
+    expect(weeks.notes.map((n) => [n.level, n.what])).toEqual([['changed', 'row 7: week "both" is neither A nor B, the lesson takes place every week'], ['changed', 'row 8: week "A/B" is neither A nor B, the lesson takes place every week']]);
     expect(() => importLessonCsv('Klasse;Fach\n1;2', undefined, de)).toThrow('In der Tabelle fehlen diese Spalten: Lehrperson, Lektionen');
     expect(() => importUntis([], de)).toThrow('Es braucht GPU002.TXT');
     expect(importUntis([{ name: 'GPU002.TXT', text: '7,0,,,"7a","AB","MA","R1"' }], de).notes[0]!.what).toBe('Unterricht 7 ohne Lektionen');

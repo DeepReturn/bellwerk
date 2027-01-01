@@ -75,6 +75,7 @@ export const it: Messages = {
   imports: {
     missingColumns: 'Nella tabella mancano queste colonne: {columns}',
     badRow: 'riga {row}: manca la materia o il numero di ore',
+    badWeek: 'riga {row}: la settimana «{week}» non è né A né B, la lezione si tiene ogni settimana',
     untisFiles: 'Serve GPU002.TXT (lezioni) o GPU001.TXT (orario)',
     untisPeriod: 'I file contengono un’ora fuori dall’intervallo da 0 a {max}',
     untisLong: 'La lezione {number} in GPU002.TXT ha più di {max} ore a settimana',

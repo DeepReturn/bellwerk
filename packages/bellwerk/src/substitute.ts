@@ -35,7 +35,7 @@ export interface Candidate {
 }
 
 const covers = (a: Absence, date: string, period: number, length: number): boolean =>
-  a.from <= date && date <= a.to && (a.firstPeriod ?? 0) < period + length && period <= (a.lastPeriod ?? Infinity);
+  a.from <= date && date <= a.to && (date > a.from || (a.firstPeriod ?? 0) < period + length) && (date < a.to || period <= (a.lastPeriod ?? Infinity));
 
 export const isAway = (school: School, kind: Absence['kind'], id: string, date: string, period: number, length: number): boolean =>
   (school.absences ?? []).some((a) => a.kind === kind && a.refId === id && covers(a, date, period, length));
