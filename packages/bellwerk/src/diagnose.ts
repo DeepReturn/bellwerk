@@ -1,3 +1,4 @@
+import { crowdedTimes, dayEnds, differentDays, possibleStarts, requiredRules, weekLimit } from './bounds.js';
 import { compile, type Compiled } from './compile.js';
 import type { School } from './model.js';
 import { getRule, resolveParams } from './rules/index.js';
@@ -20,7 +21,15 @@ export type Finding =
   /** A daily limit times the working days is less than the lessons. */
   | { code: 'dailyLimit'; kind: 'teacher' | 'class'; id: string; ruleId: string; needed: number; available: number }
   /** Lessons that must run in parallel share a teacher or students. */
-  | { code: 'parallelClash'; lessonIds: string[]; id: string };
+  | { code: 'parallelClash'; lessonIds: string[]; id: string }
+  /** Required rules about times, order and locked lessons leave no start for one of these lessons. */
+  | { code: 'noTime'; lessonIds: string[] }
+  /** Lessons of one person that only have a few possible times, and too few of them. */
+  | { code: 'timesOverloaded'; kind: 'teacher' | 'class'; id: string; lessonIds: string[]; needed: number; available: number }
+  /** All rules about a person's week together leave too little space. */
+  | { code: 'weekOverloaded'; kind: 'teacher' | 'class'; id: string; ruleIds: string[]; needed: number; available: number }
+  /** The lessons can't be shared out so that each day has enough of them. */
+  | { code: 'weekMinimum'; kind: 'teacher' | 'class'; id: string; ruleIds: string[]; needed: number };
 
 function countFree(c: Compiled, resources: number[], day?: number): number {
   let free = 0;
@@ -41,6 +50,8 @@ export function diagnose(school: School): Finding[] {
     seen.add(key);
   };
   const lessonId = (li: number): string => school.lessons[li]!.id;
+  const lessonsOf = (activities: number[]): string[] => [...new Set(activities.flatMap((a) => c.activities[a]!.parts.map((p) => lessonId(p.lesson))))];
+  const rules = requiredRules(school);
 
   for (const a of c.activities) {
     if (!a.physicalStarts.length) for (const p of a.parts) add({ code: 'noStart', lessonId: lessonId(p.lesson), block: p.block });
@@ -130,5 +141,28 @@ export function diagnose(school: School): Finding[] {
       if (l.blocks.length > days.size) add({ code: 'notEnoughDays', lessonId: l.id, needed: l.blocks.length, available: days.size });
     }
   }
+  const { starts, stuck } = possibleStarts(c, rules);
+  // Whoever has a finding already needs no second one with the same cause.
+  const told = new Set(out.flatMap((f) => ('id' in f ? [f.id] : 'ids' in f ? f.ids : [])));
+  const people = (stuck ?? []).flatMap((a) => c.activities[a]!.resources.map((r) => c.resources[r]!));
+  if (stuck && !people.some((r) => told.has(r.kind === 'teacher' ? r.id : r.classIds[0]!))) add({ code: 'noTime', lessonIds: lessonsOf(stuck) });
+  // Without a start for every lesson the sums below would say nothing new.
+  if (stuck || starts.some((s) => !s.length)) return out;
+  const apart = differentDays(c, rules);
+  const endsDay = dayEnds(c, rules);
+  const users: number[][] = c.resources.map(() => []);
+  for (const a of c.activities) for (const r of a.resources) users[r]!.push(a.index);
+  c.resources.forEach((r, i) => {
+    if (r.kind === 'room' || !load[i]) return;
+    const kind = r.kind === 'teacher' ? ('teacher' as const) : ('class' as const);
+    const id = r.kind === 'teacher' ? r.id : r.classIds[0]!;
+    if (told.has(id)) return;
+    const crowd = crowdedTimes(c, starts, users[i]!);
+    const week = crowd ? undefined : weekLimit(c, rules, starts, apart, endsDay, i, users[i]!);
+    if (crowd) add({ code: 'timesOverloaded', kind, id, lessonIds: lessonsOf(crowd.activities), needed: crowd.needed, available: crowd.available });
+    else if (week && week.available < load[i]!) add({ code: 'weekOverloaded', kind, id, ruleIds: week.ruleIds, needed: load[i]!, available: week.available });
+    else if (week) add({ code: 'weekMinimum', kind, id, ruleIds: week.ruleIds, needed: load[i]! });
+    if (crowd || week) told.add(id);
+  });
   return out;
 }

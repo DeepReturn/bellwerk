@@ -2,6 +2,7 @@ import { describeRule, getRule, lessonLabel, listRules, resolveParams, ruleTitle
 import { useState } from 'react';
 import { Picks } from './DataPage';
 import { useI18n } from './i18n';
+import { NumberInput } from './NumberInput';
 import { newId, update } from './store';
 import { WeekGrid } from './WeekGrid';
 
@@ -81,7 +82,7 @@ function RuleForm({ school, rule, patch }: { school: School; rule: RuleInstance;
         <label className="check"><input type="checkbox" checked={!!rule.required} onChange={(e) => patch({ required: e.target.checked })} />{t.required}</label>
         {!rule.required && <label>{t.weight}<input type="range" min={1} max={10} value={rule.weight ?? 5} onChange={(e) => patch({ weight: Number(e.target.value) }, `w${rule.id}`)} /></label>}
         {Object.entries(def.params as Record<string, ParamSpec>).map(([key, spec]) =>
-          spec.kind === 'number' ? <label key={key}>{label(key)}<input type="number" min={spec.min} max={spec.max} value={values[key] as number} onChange={(e) => e.target.value !== '' && set(key, Math.min(spec.max, Math.max(spec.min, Math.round(Number(e.target.value)))))} /></label>
+          spec.kind === 'number' ? <label key={key}>{label(key)}<NumberInput min={spec.min} max={spec.max} value={values[key] as number} onChange={(n) => set(key, n)} /></label>
           : spec.kind === 'period' ? <label key={key}>{label(key)}<select value={values[key] as number} onChange={(e) => set(key, Number(e.target.value))}>{school.periods.map((p, i) => <option key={i} value={i}>{p.name}</option>)}</select></label>
           : <div key={key}><h3>{label(key)}</h3><WeekGrid school={school} label={label(key)} positive={rule.type === 'lesson.onlyAt' || rule.type === 'lessons.maxAtTimes'} value={values[key] as Slot[]} onChange={(s) => set(key, s)} /></div>,
         )}

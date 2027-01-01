@@ -1,4 +1,5 @@
 import { en, type Messages } from '../locales/en.js';
+import { fillIn } from '../locales/index.js';
 import { emptySchool, type Group, type Lesson, type Placement, type School, type Slot } from '../model.js';
 import { defaultRules } from '../rules/index.js';
 import { parseCsv } from './csv.js';
@@ -31,7 +32,7 @@ interface Line {
 /** The Untis lesson number inside our lesson id. */
 const number = (lessonId: string): string => lessonId.slice(1).split('-')[0]!;
 
-/** `m` gives the names of the days, which these files don't contain. */
+/** `m` gives the language of the notes and the names of the days, which these files don't contain. */
 export function importUntis(files: NamedFile[], m: Messages = en): ImportResult {
   const table = new Map<string, string[][]>();
   for (const f of files) {
@@ -40,7 +41,7 @@ export function importUntis(files: NamedFile[], m: Messages = en): ImportResult 
   }
   const lessonRows = table.get('02');
   const planRows = (table.get('01') ?? []).filter((r) => Number(r[5]) > 0 && r[6] !== undefined && r[6] !== '');
-  if (!lessonRows && !planRows.length) throw new Error('GPU002.TXT (lessons) or GPU001.TXT (timetable) is needed');
+  if (!lessonRows && !planRows.length) throw new Error(m.imports.untisFiles);
 
   const notes = new Notes();
   const requests = table.get('16') ?? [];
@@ -49,7 +50,7 @@ export function importUntis(files: NamedFile[], m: Messages = en): ImportResult 
   const firstPeriod = Math.min(1, ...periodNumbers);
   const lastPeriod = Math.max(8, ...periodNumbers);
   // One wrong number must not ask for a week with millions of periods.
-  if (lastPeriod - firstPeriod >= MAX_PERIODS) throw new Error(`The files name a period outside 0 to ${MAX_PERIODS}`);
+  if (lastPeriod - firstPeriod >= MAX_PERIODS) throw new Error(fillIn(m.imports.untisPeriod, { max: MAX_PERIODS }));
   const school: School = {
     ...emptySchool(m.untisImport),
     days: Array.from({ length: Math.min(7, maxDay) }, (_, i) => ({ name: m.weekdays[i]!, weekday: i + 1 })),
@@ -72,7 +73,7 @@ export function importUntis(files: NamedFile[], m: Messages = en): ImportResult 
   const blocksOf = (r: string[]): number[] => {
     // Lines after the first can carry 0 periods, see the notes on fields 2 to 4.
     const total = Math.round(Number(r[1]?.replace(',', '.'))) || 0;
-    if (total > MAX_PERIODS) throw new Error(`Lesson ${r[0]} in GPU002.TXT has more than ${MAX_PERIODS} periods a week`);
+    if (total > MAX_PERIODS) throw new Error(fillIn(m.imports.untisLong, { number: r[0], max: MAX_PERIODS }));
     const size = Number(r[29]) || 0;
     if (size > 1) return [...Array<number>(Math.floor(total / size)).fill(size), ...(total % size ? [total % size] : [])];
     const doubles = Math.min(Number(r[27]) || 0, Math.floor(total / 2));
@@ -124,7 +125,7 @@ export function importUntis(files: NamedFile[], m: Messages = en): ImportResult 
     const slots = placed.get(number) ?? [];
     const shape = blocks.length ? blocks : slots.map((s) => s.length);
     if (!shape.length) {
-      notes.add('skipped', `lesson ${number} without periods`);
+      notes.add('skipped', fillIn(m.imports.untisEmpty, { number }));
       continue;
     }
     // Two teachers with the same subject, classes and room teach together. Otherwise each line is a group of its own.
@@ -165,7 +166,7 @@ export function importUntis(files: NamedFile[], m: Messages = en): ImportResult 
       .forEach(({ length, block }) => {
         const slot = open.find((s) => s.length >= length);
         if (!slot) {
-          if (slots.length) notes.add('changed', 'lesson blocks that the timetable splits differently, left unplaced');
+          if (slots.length) notes.add('changed', m.imports.untisSplit);
           return;
         }
         made.forEach((l, i) => {
@@ -185,7 +186,7 @@ export function importUntis(files: NamedFile[], m: Messages = en): ImportResult 
       for (let k = 0; k < l.blocks[p.block]!; k++) {
         const key = `${a.classId} ${a.groupId ? number(l.id) : ''} ${p.day} ${p.period + k}`;
         const plain = `${a.classId}  ${p.day} ${p.period + k}`;
-        if (taken.has(plain) || (!a.groupId && taken.has(key))) notes.add('changed', 'class with two lessons at once, please set groups or A and B weeks there');
+        if (taken.has(plain) || (!a.groupId && taken.has(key))) notes.add('changed', m.imports.untisClash);
         taken.add(key);
       }
   }
@@ -196,7 +197,7 @@ export function importUntis(files: NamedFile[], m: Messages = en): ImportResult 
     const slot: Slot = [Number(day) - 1, Number(period) - firstPeriod];
     const strength = Number(value);
     if (!kind || !ids[kind].has(short) || slot[0] < 0 || slot[1] < 0) {
-      notes.add('skipped', 'time requests for subjects or whole days');
+      notes.add('skipped', m.imports.untisRequests);
       continue;
     }
     const id = ids[kind].get(short);
@@ -208,7 +209,7 @@ export function importUntis(files: NamedFile[], m: Messages = en): ImportResult 
       const wish = wishes.get(key) ?? { kind: kind === 'teachers' ? 'teacher' : 'class', id, slots: [], weight: strength === -2 ? 6 : 3 };
       wish.slots.push(slot);
       wishes.set(key, wish);
-    } else notes.add('skipped', 'time requests with a positive value');
+    } else notes.add('skipped', m.imports.untisPositive);
   }
   let n = 0;
   for (const w of wishes.values())
@@ -224,6 +225,8 @@ export function exportGpu001(school: School): string {
   };
   const text = (s: string): string => `"${s.replace(/"/g, "'")}"`;
   const rows: string[] = [];
+  // Schools with a period 0 count from there.
+  const first = school.periods[0]?.name === '0' ? 0 : 1;
   const number = new Map(school.lessons.map((l, i) => [l.id, i + 1]));
   // Parallel lessons share one number, that is how Untis ties them together.
   for (const r of school.rules)
@@ -240,7 +243,7 @@ export function exportGpu001(school: School): string {
     for (let k = 0; k < l.blocks[p.block]!; k++)
       for (const c of classes)
         for (const t of teachers)
-          rows.push([number.get(l.id)!, text(c), text(t), text(short(school.subjects, l.subjectId)), text(short(school.rooms, p.roomId)), p.day + 1, p.period + k + 1].join(','));
+          rows.push([number.get(l.id)!, text(c), text(t), text(short(school.subjects, l.subjectId)), text(short(school.rooms, p.roomId)), school.days[p.day]?.weekday ?? p.day + 1, p.period + k + first].join(','));
   }
   return rows.join('\r\n') + (rows.length ? '\r\n' : '');
 }

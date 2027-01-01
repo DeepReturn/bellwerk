@@ -1,4 +1,4 @@
-import type { Lesson, RuleInstance, School } from 'bellwerk';
+import { getRule, type Lesson, type ParamSpec, type RuleInstance, type School } from 'bellwerk';
 
 export type ListKey = 'subjects' | 'teachers' | 'classes' | 'rooms';
 
@@ -79,6 +79,16 @@ export function removeTime(school: School, axis: 0 | 1, index: number): School {
   const shiftSlots = (slots: [number, number][] | undefined): [number, number][] | undefined =>
     slots?.filter((s) => s[axis] !== index).map((s) => { const n: [number, number] = [...s]; if (n[axis] > index) n[axis]--; return n; });
   const blocked = <T extends { blocked?: [number, number][] }>(x: T): T => (x.blocked ? { ...x, blocked: shiftSlots(x.blocked)! } : x);
+  const earlier = (n: number, isEnd: boolean): number => (n > index || (isEnd && n === index) ? n - 1 : n);
+  const params = (r: RuleInstance): RuleInstance => {
+    const specs = Object.entries((getRule(r.type)?.params ?? {}) as Record<string, ParamSpec>);
+    const moved = specs.flatMap(([key, spec]): [string, unknown][] =>
+      Array.isArray(r.params?.[key]) ? [[key, shiftSlots(r.params![key] as [number, number][])]]
+      : axis === 1 && spec.kind === 'period' && typeof r.params?.[key] === 'number' ? [[key, Math.max(0, Math.min(school.periods.length - 2, earlier(r.params![key] as number, key === 'to' || r.type === 'class.endBy')))]]
+      : [],
+    );
+    return moved.length ? { ...r, params: { ...r.params, ...Object.fromEntries(moved) } } : r;
+  };
   const lengths = new Map(school.lessons.map((l) => [l.id, l.blocks]));
   return tidy({
     ...school,
@@ -87,7 +97,13 @@ export function removeTime(school: School, axis: 0 | 1, index: number): School {
     teachers: school.teachers.map(blocked),
     classes: school.classes.map((c) => ({ ...blocked(c), ...(c.groups ? { groups: c.groups.map(blocked) } : {}) })),
     rooms: school.rooms.map(blocked),
-    rules: school.rules.map((r) => (Array.isArray(r.params?.slots) ? { ...r, params: { ...r.params, slots: shiftSlots(r.params.slots as [number, number][])! } } : r)),
+    rules: school.rules.map(params),
+    ...(school.absences && axis === 1 ? {
+      absences: school.absences.flatMap((a) => {
+        const next = { ...a, ...(a.firstPeriod === undefined ? {} : { firstPeriod: earlier(a.firstPeriod, false) }), ...(a.lastPeriod === undefined ? {} : { lastPeriod: earlier(a.lastPeriod, true) }) };
+        return (next.firstPeriod ?? 0) > (next.lastPeriod ?? Infinity) || (next.firstPeriod ?? 0) >= school.periods.length - 1 ? [] : [next];
+      }),
+    } : {}),
     ...(school.dutyPosts ? { dutyPosts: axis === 1 ? school.dutyPosts.map((p) => (p.after >= index ? { ...p, after: p.after - 1 } : p)) : school.dutyPosts.map((p) => (p.days ? { ...p, days: p.days.filter((d) => d !== index).map((d) => (d > index ? d - 1 : d)) } : p)) } : {}),
     ...(school.duties && axis === 0 ? { duties: school.duties.filter((d) => d.day !== index).map((d) => (d.day > index ? { ...d, day: d.day - 1 } : d)) } : {}),
     plan: school.plan.flatMap((p) => {

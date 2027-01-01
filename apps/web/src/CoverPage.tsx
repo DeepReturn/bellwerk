@@ -1,4 +1,4 @@
-import { audienceLabel, breakName, dayIndexOf, exportCoversHtml, freeRooms, fromUtc, openDuties, openLessons, proposeCovers, proposeDutyCovers, rankDutySubstitutes, rankSubstitutes, weekOf, type Absence, type Cover, type OpenLesson, type School } from 'bellwerk';
+import { audienceLabel, breakName, dayIndexOf, exportCoversHtml, freeRooms, fromUtc, openDuties, openLessons, isVoid, proposeCovers, proposeDutyCovers, rankDutySubstitutes, rankSubstitutes, weekOf, type Absence, type Cover, type OpenLesson, type School } from 'bellwerk';
 import { useMemo, useState } from 'react';
 import { useI18n } from './i18n';
 import { newId, printPage, update } from './store';
@@ -31,7 +31,7 @@ export function CoverPage({ school }: { school: School }) {
         <span className="muted">{day >= 0 ? school.days[day]!.name : ''}{week ? ` · ${t.week} ${week}` : ''}</span>
         <span className="grow" />
         <button disabled={!open.length && !duties.length} onClick={print}>{t.print}</button>
-        <button className="primary" disabled={open.every((o) => o.solved) && duties.every((d) => d.cover)} onClick={() => update((s) => ({ ...s, covers: [...(s.covers ?? []), ...proposeCovers(s, date)], dutyCovers: [...(s.dutyCovers ?? []), ...proposeDutyCovers(s, date)] }))}>{t.propose}</button>
+        <button className="primary" disabled={open.every((o) => o.solved) && duties.every((d) => d.cover)} onClick={() => update((s) => ({ ...s, covers: [...(s.covers ?? []).filter((c) => !isVoid(s, c)), ...proposeCovers(s, date)], dutyCovers: [...(s.dutyCovers ?? []), ...proposeDutyCovers(s, date)] }))}>{t.propose}</button>
       </div>
       {day < 0 && <p className="empty">{t.noSchool}</p>}
       {day >= 0 && (
@@ -123,7 +123,7 @@ function AbsenceForm({ school, date }: { school: School; date: string }) {
     }}>
       <label>{t.absent}<select value={kind} onChange={(e) => { setKind(e.target.value as Absence['kind']); setRefId(''); }}><option value="teacher">{t.teacher}</option><option value="class">{t.class}</option><option value="room">{t.room}</option></select></label>
       <label>{t.name}<select required value={refId} onChange={(e) => setRefId(e.target.value)}><option value="" />{list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-      <label>{t.to}<input type="date" min={date} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+      <label>{t.to}<input type="date" min={date} max="9999-12-31" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       <label>{t.firstPeriod}<select value={first} onChange={(e) => setFirst(e.target.value)}><option value="">{t.wholeDay}</option>{school.periods.map((p, i) => <option key={i} value={i}>{p.name}</option>)}</select></label>
       <label>{t.lastPeriod}<select value={last} onChange={(e) => setLast(e.target.value)}><option value="">{t.wholeDay}</option>{school.periods.map((p, i) => <option key={i} value={i} disabled={first !== '' && i < Number(first)}>{p.name}</option>)}</select></label>
       <label>{t.reason}<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>

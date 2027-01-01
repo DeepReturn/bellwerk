@@ -211,7 +211,7 @@ export function openDuties(school: School, date: string): OpenDuty[] {
     .flatMap((d): OpenDuty[] => {
       const post = posts.get(d.postId);
       if (!post || d.day !== day || !awayInBreak(school, d.teacherId, date, post.after)) return [];
-      const cover = school.dutyCovers?.find((c) => c.date === date && c.postId === d.postId && c.absentTeacherId === d.teacherId);
+      const cover = school.dutyCovers?.find((c) => c.date === date && c.postId === d.postId && c.absentTeacherId === d.teacherId && !awayInBreak(school, c.teacherId, date, post.after));
       return [{ date, post, absentTeacherId: d.teacherId, ...(cover ? { cover } : {}) }];
     })
     .sort((a, b) => a.post.after - b.post.after);
@@ -227,7 +227,7 @@ export function rankDutySubstitutes(school: School, open: OpenDuty): DutyCandida
       .map((c) => c.teacherId),
   );
   // A weekly limit is about the regular plan, not about helping out once.
-  const free: School = { ...school, teachers: school.teachers.map(({ maxDuties, ...t }) => (maxDuties === 0 ? { ...t, maxDuties } : t)) };
+  const free: School = { ...school, plan: lessonsOn(school, open.date).map((x) => x.placement), teachers: school.teachers.map(({ maxDuties, ...t }) => (maxDuties === 0 ? { ...t, maxDuties } : t)) };
   return dutyCandidates(free, open.post, day).filter((c) => !busy.has(c.teacherId) && !awayInBreak(school, c.teacherId, open.date, open.post.after));
 }
 

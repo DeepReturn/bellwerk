@@ -1,6 +1,7 @@
 import { audienceLabel, emptySchool, type Audience, type Lesson, type School } from '../model.js';
 import { defaultRules } from '../rules/index.js';
 import { en, type Messages } from '../locales/en.js';
+import { fillIn } from '../locales/index.js';
 import { workloads } from '../workload.js';
 import { Ids, Notes, type ImportResult } from './report.js';
 
@@ -61,14 +62,14 @@ export function csvCell(value: string | number): string {
 }
 export const toCsv = (rows: (string | number)[][]): string => rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 
-const COLUMNS: Record<string, string[]> = {
-  class: ['class', 'classes', 'klasse', 'klassen', 'classe'],
-  group: ['group', 'gruppe', 'groupe'],
-  subject: ['subject', 'fach', 'matière', 'matiere'],
-  teacher: ['teacher', 'teachers', 'lehrer', 'lehrperson', 'lehrpersonen', 'lehrkraft', 'lp', 'enseignant'],
-  periods: ['periods', 'lessons', 'lektionen', 'stunden', 'wochenstunden', 'périodes', 'periodes'],
-  room: ['room', 'rooms', 'raum', 'räume', 'zimmer', 'salle'],
-  week: ['week', 'woche', 'semaine'],
+const COLUMNS: Record<keyof Messages['columns'], string[]> = {
+  class: ['class', 'classes', 'klasse', 'klassen', 'classe', 'classi'],
+  group: ['group', 'gruppe', 'groupe', 'gruppo'],
+  subject: ['subject', 'fach', 'branche', 'matière', 'matiere', 'materia'],
+  teacher: ['teacher', 'teachers', 'lehrer', 'lehrperson', 'lehrpersonen', 'lehrkraft', 'lp', 'enseignant', 'enseignants', 'enseignante', 'docente', 'docenti', 'insegnante', 'insegnanti'],
+  periods: ['periods', 'lessons', 'lektionen', 'stunden', 'wochenstunden', 'périodes', 'periodes', 'ore', 'lezioni'],
+  room: ['room', 'rooms', 'raum', 'räume', 'zimmer', 'salle', 'salles', 'aula', 'aule'],
+  week: ['week', 'woche', 'semaine', 'settimana'],
 };
 
 /** "4" is four single periods, "2+1+1" is one double and two singles, "1x2" is one double alone. */
@@ -90,22 +91,24 @@ export function formatBlocks(blocks: number[]): string {
   return blocks.every((b) => b === 1) ? String(blocks.length) : blocks.join('+');
 }
 
-export const lessonTemplate = (): string =>
-  toCsv([
-    ['class', 'group', 'subject', 'teacher', 'periods', 'room', 'week'],
-    ['7a', '', 'Mathematics', 'Anna Frei', '2+1+1', 'R101', ''],
-    ['7a', 'French', 'French', 'Luc Favre', '1+1+1', '', ''],
-    ['7a', 'Latin', 'Latin', 'Eva Roth', '1+1+1', '', ''],
-    ['7a, 7b', '', 'Choir', 'Jan Vogt', '1', 'Hall', 'A'],
+export function lessonTemplate(m: Messages = en): string {
+  const [c, s] = [m.columns, m.demo.subjects];
+  return toCsv([
+    [c.class, c.group, c.subject, c.teacher, c.periods, c.room, c.week],
+    ['7a', '', s.mathematics!, 'Anna Frei', '2+1+1', 'R101', ''],
+    ['7a', s.french!, s.french!, 'Luc Favre', '1+1+1', '', ''],
+    ['7a', s.latin!, s.latin!, 'Eva Roth', '1+1+1', '', ''],
+    ['7a, 7b', '', s.choir!, 'Jan Vogt', '1', m.templateRoom, 'A'],
   ]);
+}
 
 /** Builds a school from a simple list of lessons, the kind most schools already have in a spreadsheet. */
-export function importLessonCsv(source: string, base: School = emptySchool()): ImportResult {
+export function importLessonCsv(source: string, base: School = emptySchool(), m: Messages = en): ImportResult {
   const rows = parseCsv(source);
   const header = rows.shift()?.map((h) => h.toLowerCase()) ?? [];
   const column = Object.fromEntries(Object.entries(COLUMNS).map(([key, names]) => [key, header.findIndex((h) => names.includes(h))])) as Record<string, number>;
-  const missing = ['class', 'subject', 'teacher', 'periods'].filter((k) => column[k]! < 0);
-  if (missing.length) throw new Error(`The table needs a column for: ${missing.join(', ')}`);
+  const missing = (['class', 'subject', 'teacher', 'periods'] as const).filter((k) => column[k]! < 0);
+  if (missing.length) throw new Error(fillIn(m.imports.missingColumns, { columns: missing.map((k) => m.columns[k]).join(', ') }));
 
   const notes = new Notes();
   const school: School = { ...base, subjects: [], teachers: [], classes: [], rooms: [], lessons: [], plan: [], rules: base.rules.length ? base.rules : defaultRules() };
@@ -121,7 +124,7 @@ export function importLessonCsv(source: string, base: School = emptySchool()): I
     const get = (key: string): string => (column[key]! >= 0 ? (row[column[key]!] ?? '') : '');
     const blocks = parseBlocks(get('periods'));
     if (!get('subject') || !blocks) {
-      notes.add('skipped', `row ${i + 2}: no subject or no number of periods`);
+      notes.add('skipped', fillIn(m.imports.badRow, { row: i + 2 }));
       return;
     }
     const groupName = get('group');
@@ -152,7 +155,8 @@ export function importLessonCsv(source: string, base: School = emptySchool()): I
 }
 
 /** The whole plan as a table, one row for each period and lesson. */
-export function planCsv(school: School): string {
+export function planCsv(school: School, m: Messages = en): string {
+  const w = m.words;
   const name = (list: { id: string; name: string }[], id: string | undefined): string => list.find((x) => x.id === id)?.name ?? '';
   const lessons = new Map(school.lessons.map((l) => [l.id, l]));
   const rows = [...school.plan]
@@ -170,7 +174,9 @@ export function planCsv(school: School): string {
         l.week ?? '',
       ]);
     });
-  return toCsv([['day', 'period', 'class', 'subject', 'teacher', 'room', 'week'], ...rows]);
+  const titles = [w.day, w.period, w.class, w.subject, w.teacher, w.room, w.week];
+  // The English titles have always been in small letters, and scripts may look for them.
+  return toCsv([m === en ? titles.map((x) => x.toLowerCase()) : titles, ...rows]);
 }
 
 /** Teaching load, duties and substitutions of every teacher. */

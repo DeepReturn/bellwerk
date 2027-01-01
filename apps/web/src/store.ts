@@ -9,20 +9,23 @@ interface Snapshot {
   canUndo: boolean;
   canRedo: boolean;
   storageFailed: boolean;
+  /** What the browser had kept, when it can't be read any more. */
+  unreadable?: string;
 }
 
 let past: (School | undefined)[] = [];
 let future: (School | undefined)[] = [];
-let snapshot: Snapshot = { school: load(), canUndo: false, canRedo: false, storageFailed: false };
+let snapshot: Snapshot = { ...load(), canUndo: false, canRedo: false, storageFailed: false };
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-function load(): School | undefined {
+function load(): { school: School | undefined; unreadable?: string } {
+  let saved: string | null = null;
   try {
-    const saved = localStorage.getItem(KEY);
-    return saved ? parseSchool(saved) : undefined;
+    saved = localStorage.getItem(KEY);
+    return { school: saved ? parseSchool(saved) : undefined };
   } catch {
-    return undefined;
+    return { school: undefined, ...(saved ? { unreadable: saved } : {}) };
   }
 }
 
@@ -39,6 +42,11 @@ function persist(): void {
   if (failed !== snapshot.storageFailed) emit({ ...snapshot, storageFailed: failed });
 }
 window.addEventListener('pagehide', () => timer && persist());
+// Another tab changed the school. Without this the two would overwrite each other.
+window.addEventListener('storage', (e) => {
+  const { school } = e.key === KEY ? load() : {};
+  if (school) update(school);
+});
 
 function emit(next: Snapshot): void {
   snapshot = next;
