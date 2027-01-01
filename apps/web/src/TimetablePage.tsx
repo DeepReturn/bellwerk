@@ -155,6 +155,11 @@ export function TimetablePage({ school, check, findings }: Props) {
     const p = school.plan.find((x) => x.lessonId === c.lessonId && x.block === c.block);
     const clash = Array.from({ length: c.length }, (_, k) => clashing.has(`${c.lessonId} ${c.day}:${c.period + k}`)).some(Boolean);
     const lines = [kind !== 'class' ? c.audience : '', kind !== 'teacher' ? c.teachers : '', kind !== 'room' ? c.room : '', kind === 'class' ? c.audience : ''].filter(Boolean);
+    // The picked card covers the slots under it: the slot at the pointer is a target unless the block already starts there.
+    const under = (e: React.MouseEvent): MoveOption | undefined => {
+      const key = samePick(picked, c) ? document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.hasAttribute('data-slot'))?.getAttribute('data-slot') : undefined;
+      return key && key !== `${c.day}:${c.period}` ? options.get(key) : undefined;
+    };
     return (
       <button
         key={placementKey(c)}
@@ -163,7 +168,9 @@ export function TimetablePage({ school, check, findings }: Props) {
         aria-pressed={samePick(picked, c)}
         draggable
         onDragStart={(e) => { e.dataTransfer.setData('text/plain', placementKey(c)); e.dataTransfer.effectAllowed = 'move'; setPicked({ lessonId: c.lessonId, block: c.block }); }}
-        onClick={(e) => { e.stopPropagation(); setPicked(samePick(picked, c) ? undefined : { lessonId: c.lessonId, block: c.block }); }}
+        onDragOver={(e) => { const o = under(e); if (o) { e.preventDefault(); setHover(`${o.day}:${o.period}`); } }}
+        onDrop={(e) => { const o = under(e); if (o) { e.preventDefault(); move(o); } }}
+        onClick={(e) => { e.stopPropagation(); const o = under(e); if (o) move(o); else setPicked(samePick(picked, c) ? undefined : { lessonId: c.lessonId, block: c.block }); }}
       >
         <b>{c.subject}{p?.locked && <span title={t.lock} aria-label={t.lock}> ⚿</span>}{c.week && <i>{c.week}</i>}</b>
         <span>{lines.join(' · ')}</span>
@@ -229,6 +236,7 @@ export function TimetablePage({ school, check, findings }: Props) {
                 return (
                   <div
                     key={key}
+                    data-slot={key}
                     className={`slot${blocked ? ' blocked' : ''}${v ? ` ${v.tone}` : ''}${p.breakAfter ? ' break' : ''}`}
                     style={{ gridRow: periodRows[pi], gridColumn: di + 2 }}
                     onDragOver={(e) => { if (option) { e.preventDefault(); setHover(key); } }}
@@ -300,6 +308,7 @@ export function TimetablePage({ school, check, findings }: Props) {
                       value={placement.roomId ?? ''}
                       onChange={(e) => update((s) => ({ ...s, plan: s.plan.map((p) => (samePick(picked, p) ? { ...p, roomId: e.target.value } : p)) }))}
                     >
+                      {!placement.roomId && <option value="" />}
                       {[...new Set([...(placement.roomId ? [placement.roomId] : []), ...roomsFor(pickedLesson, picked.block)])].map((r) => <option key={r} value={r}>{school.rooms.find((x) => x.id === r)?.name}</option>)}
                     </select>
                   </label>
