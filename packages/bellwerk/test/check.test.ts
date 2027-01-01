@@ -71,6 +71,65 @@ describe('diagnose', () => {
     expect(codes(school).sort()).toEqual(['dailyLimit', 'notEnoughDays']);
     for (const m of Object.values(locales)) for (const f of diagnose(school)) expect(describeFinding(school, f, m)).not.toMatch(/[{}]|undefined/);
   });
+
+  const need = (type: string, params: Record<string, unknown> = {}, on?: object) => ({ id: type, type, required: true, params, ...(on ? { on } : {}) });
+  it('finds a lesson without a time that keeps the rules about times', () => {
+    const only = (...slots: number[][]) => tiny([{ blocks: [2] }], [need('lesson.onlyAt', { slots })]);
+    expect(diagnose(only([0, 0], [0, 2]))).toEqual([{ code: 'noTime', lessonIds: ['l1'] }]);
+    expect(diagnose(only([0, 0], [0, 1]))).toEqual([]);
+  });
+  it('finds two lessons that can’t follow each other', () => {
+    const row = (day: number) => tiny([{}, {}], [need('lessons.backToBack', {}, { lessonIds: ['l1', 'l2'] }), need('lesson.onlyAt', { slots: [[day, 3]] }, { lessonIds: ['l2'] }), need('lesson.onlyAt', { slots: [[1, 2]] }, { lessonIds: ['l1'] })]);
+    expect(diagnose(row(0))).toEqual([{ code: 'noTime', lessonIds: ['l1', 'l2'] }]);
+    expect(diagnose(row(1))).toEqual([]);
+  });
+  it('finds a locked lesson in the way of another one', () => {
+    const school = tiny([{}, { audience: [{ classId: 'b' }] }], [need('lesson.onlyAt', { slots: [[0, 0]] }, { lessonIds: ['l2'] })]);
+    school.plan = [{ ...at('l1', 0, 0), locked: true }];
+    expect(diagnose(school)).toEqual([{ code: 'noTime', lessonIds: ['l1', 'l2'] }]);
+    school.plan = [at('l1', 0, 0)];
+    expect(diagnose(school)).toEqual([]);
+  });
+  it('finds lessons that share too few possible times', () => {
+    const few = (slots: number[][]) => tiny([{ blocks: [1, 1] }, { audience: [{ classId: 'b' }] }, { audience: [{ classId: 'b' }] }], [need('lesson.onlyAt', { slots }, { lessonIds: ['l1', 'l2'] })]);
+    expect(diagnose(few([[0, 0], [1, 0]]))).toEqual([{ code: 'timesOverloaded', kind: 'teacher', id: 't1', lessonIds: ['l1', 'l2'], needed: 3, available: 2 }]);
+    expect(diagnose(few([[0, 0], [1, 0], [2, 0]]))).toEqual([]);
+  });
+  it('adds up the daily limit, the number of days and blocked times', () => {
+    const week = (blocks: number) => {
+      const school = tiny([{ blocks: Array<number>(blocks).fill(1) }], [need('teacher.maxDays', { max: 2 }), need('teacher.maxPerDay', { max: 4 })]);
+      school.teachers[0]!.blocked = [0, 1, 2, 3].flatMap((d) => [0, 1, 2].map((p): [number, number] => [d, p]));
+      return school;
+    };
+    // 4 periods on the only full day and 3 on another one.
+    expect(diagnose(week(8))).toEqual([{ code: 'weekOverloaded', kind: 'teacher', id: 't1', ruleIds: ['teacher.maxDays', 'teacher.maxPerDay'], needed: 8, available: 7 }]);
+    expect(diagnose(week(7))).toEqual([]);
+  });
+  it('counts one block a day for lessons on different days', () => {
+    const spread = (max: number) => tiny([{ blocks: [1, 1, 1] }], [need('lesson.spread', { days: 1 }), need('teacher.maxDays', { max })]);
+    expect(diagnose(spread(2))).toMatchObject([{ code: 'weekOverloaded', needed: 3, available: 2 }]);
+    expect(diagnose(spread(3))).toEqual([]);
+  });
+  it('finds afternoons, gaps and rows that leave too little space', () => {
+    const full = (rule: ReturnType<typeof need>) => diagnose(tiny([{ blocks: Array<number>(9).fill(1) }], [rule], 2)).map((f) => f.code);
+    expect([full(need('teacher.maxAfternoons', { from: 3, max: 0 })), full(need('teacher.maxAfternoons', { from: 3, max: 1 }))]).toEqual([['weekOverloaded'], []]);
+    expect([full(need('teacher.maxInARow', { max: 1 })), full(need('teacher.maxInARow', { max: 3 }))]).toEqual([['weekOverloaded'], []]);
+    const gap = (max: number) => tiny([{ blocks: [1, 1] }], [need('class.noGaps', { max }), need('lesson.onlyAt', { slots: [[0, 0], [0, 2]] })]);
+    expect(diagnose(gap(0))).toMatchObject([{ code: 'weekOverloaded', needed: 2, available: 1 }]);
+    expect(diagnose(gap(1))).toEqual([]);
+  });
+  it('finds lessons that can’t be shared out with enough on each day', () => {
+    const min = (blocks: number[]) => diagnose(tiny([{ blocks }], [need('teacher.minPerDay', { min: 3 }), need('teacher.maxPerDay', { max: 4 })]));
+    expect(min([1, 1, 1, 1, 1])).toEqual([{ code: 'weekMinimum', kind: 'teacher', id: 't1', ruleIds: ['teacher.minPerDay', 'teacher.maxPerDay'], needed: 5 }]);
+    expect(min([1, 1, 1, 1, 1, 1])).toEqual([]);
+    // A single period needs a single day, even if five are free.
+    expect(diagnose(tiny([{}], [need('teacher.maxPerDay', { max: 1 })]))).toEqual([]);
+  });
+  it('explains the findings in every language', () => {
+    const on = { kind: 'teacher' as const, id: 't1', ruleIds: [], lessonIds: ['l1'], needed: 3, available: 2 };
+    for (const m of Object.values(locales))
+      for (const code of ['noTime', 'timesOverloaded', 'weekOverloaded', 'weekMinimum'] as const) expect(describeFinding(tiny([{}]), { code, ...on }, m)).not.toMatch(/[{}]|undefined/);
+  });
 });
 
 describe('moves', () => {

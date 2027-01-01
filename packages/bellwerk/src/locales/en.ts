@@ -42,6 +42,10 @@ export const en = {
     notEnoughDays: '{lesson} has {needed} blocks on different days but only {available} days are possible.',
     dailyLimit: '{name} has {needed} periods, but the daily limit allows {available} a week.',
     parallelClash: '{name} is in two lessons that must run at the same time: {lessons}.',
+    noTime: '{lessons}: the required rules about times and order, blocked times and locked lessons leave no time that works.',
+    timesOverloaded: '{name} has {needed} periods in these lessons, but only {available} times are possible for them: {lessons}.',
+    weekOverloaded: '{name} has {needed} periods, but the required rules and blocked times together allow at most {available} a week.',
+    weekMinimum: '{name} has {needed} periods. They can’t be shared out so that the required rules for each day and the number of days are kept.',
   },
   reasons: {
     sameLesson: 'already in this lesson',

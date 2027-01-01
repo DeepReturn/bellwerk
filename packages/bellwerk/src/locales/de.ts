@@ -43,6 +43,10 @@ export const de: Messages = {
     notEnoughDays: '{lesson} hat {needed} Blöcke an verschiedenen Tagen, möglich sind aber nur {available} Tage.',
     dailyLimit: '{name} hat {needed} Lektionen, das Tageslimit erlaubt {available} pro Woche.',
     parallelClash: '{name} ist in zwei Lektionen, die gleichzeitig laufen müssen: {lessons}.',
+    noTime: '{lessons}: Die Pflichtregeln zu Zeiten und Reihenfolge, die gesperrten Zeiten und die fixierten Lektionen lassen keine Zeit übrig.',
+    timesOverloaded: '{name} hat {needed} Lektionen in diesen Fächern, möglich sind dafür aber nur {available} Zeiten: {lessons}.',
+    weekOverloaded: '{name} hat {needed} Lektionen. Die Pflichtregeln und die gesperrten Zeiten erlauben zusammen höchstens {available} pro Woche.',
+    weekMinimum: '{name} hat {needed} Lektionen. Sie lassen sich nicht so auf die Tage verteilen, dass die Pflichtregeln pro Tag und zur Anzahl Tage eingehalten sind.',
   },
   reasons: {
     sameLesson: 'ist schon in dieser Lektion',

@@ -43,6 +43,10 @@ export const it: Messages = {
     notEnoughDays: '{lesson} ha {needed} blocchi in giorni diversi, ma solo {available} giorni sono possibili.',
     dailyLimit: '{name} ha {needed} ore, ma il limite giornaliero ne permette {available} a settimana.',
     parallelClash: '{name} è in due lezioni che devono svolgersi nello stesso momento: {lessons}.',
+    noTime: '{lessons}: le regole obbligatorie su orari e ordine, gli orari bloccati e le lezioni fissate non lasciano alcun orario possibile.',
+    timesOverloaded: '{name} ha {needed} ore in queste lezioni, ma solo {available} orari sono possibili: {lessons}.',
+    weekOverloaded: '{name} ha {needed} ore, ma le regole obbligatorie e gli orari bloccati insieme ne permettono al massimo {available} a settimana.',
+    weekMinimum: '{name} ha {needed} ore. Non si possono distribuire rispettando le regole obbligatorie per giorno e sul numero di giorni.',
   },
   reasons: {
     sameLesson: 'partecipa già a questa lezione',
