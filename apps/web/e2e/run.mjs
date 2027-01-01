@@ -319,6 +319,15 @@ await Promise.all([
     await phone.clock.setFixedTime(new Date('2027-01-04T07:00:00'));
     served = withoutTeachers.replace(/"made":\d+/, `"made":${Date.parse('2027-01-04T06:30:00')}`);
     await Promise.all([phone.waitForEvent('load'), phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))]);
+    // A cache that keeps answering with an old page must not make it reload forever.
+    let loads = 0;
+    phone.on('load', () => loads++);
+    const old = served;
+    const newer = served.replace(/"made":\d+/, `"made":${Date.parse('2027-01-04T07:30:00')}`);
+    await phone.route('**', (r) => r.fulfill({ contentType: 'text/html', body: r.request().isNavigationRequest() ? old : newer }));
+    await phone.reload();
+    await phone.waitForTimeout(1000);
+    assert.ok(loads <= 2, `loaded ${loads} times`);
     await phone.getByRole('button', { name: 'Change', exact: true }).click();
     await phone.getByRole('button', { name: '7a', exact: true }).waitFor();
     assert.equal(await phone.getByRole('button', { name: 'Beat Keller' }).count(), 0);

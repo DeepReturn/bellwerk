@@ -246,7 +246,13 @@ export const PHONE_SCRIPT = `
       var list = items(date), near = date === today() ? t.today + ', ' : date === add(today(), 1) ? t.tomorrow + ', ' : '';
       parts.push(el('h2', { text: near + show(date, { weekday: 'long', day: 'numeric', month: 'long' }), 'aria-live': 'polite' }));
       parts.push(list.length ? el('ul', { 'class': 'list' }, list.map(drawItem)) : el('p', { 'class': 'empty', text: t.noLessons }));
-    } else parts.push(drawGrid(days));
+    } else {
+      parts.push(drawGrid(days));
+      // Breaks have no row in the grid.
+      var duties = [];
+      days.forEach(function (s) { items(s).forEach(function (x) { if (x.duty) duties.push(el('li', { 'class': x.off ? 'card off' : 'card' }, [el('b', { text: show(s, { weekday: 'short' }) + ' ' + x.duty }), el('p', { text: x.who })].concat(x.chips.map(chip)))); }); });
+      if (duties.length) parts.push(el('h2', { text: t.duties }), el('ul', { 'class': 'list' }, duties));
+    }
     if (view === 'day' ? date < d.from || date > d.to : days[0] < d.from || days[days.length - 1] > d.to)
       parts.push(el('p', { 'class': 'soft', text: fill(t.changesFor, { from: show(d.from, { day: 'numeric', month: 'short' }), to: show(d.to, { day: 'numeric', month: 'short' }) }) }));
     if (groups.length) {
@@ -280,7 +286,11 @@ export const PHONE_SCRIPT = `
     asked = Date.now();
     fetch(location.href.split('#')[0], { cache: 'reload' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (text) {
       var other = new DOMParser().parseFromString(text, 'text/html').getElementById('data');
-      if (other && JSON.parse(other.textContent).data.made > d.made) location.reload();
+      var made = other ? JSON.parse(other.textContent).data.made : 0;
+      // A cache on the way may answer the reload with the old page, so try each version once.
+      if (made <= d.made || sessionStorage.getItem(KEY) === String(made)) return;
+      sessionStorage.setItem(KEY, String(made));
+      location.reload();
     }).catch(function () { /* offline, the page still works */ });
   }
 

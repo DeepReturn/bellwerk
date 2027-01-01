@@ -80,6 +80,36 @@ describe('the page for phones', () => {
     expect(phoneData(s, { now }).teachers).toEqual(['Teacher t1', 'Teacher t1 (2)']);
   });
 
+  it('leaves out lessons without a class when teachers can’t be looked up', () => {
+    const s = school();
+    s.lessons.push({ id: 'meeting', subjectId: 'la', teacherIds: ['t3'], audience: [], blocks: [1] });
+    s.plan.push(at('meeting', 0, 4));
+    s.absences!.push({ id: 'y', kind: 'teacher', refId: 't3', from: monday, to: monday });
+    expect(phoneData(s, { now }).lessons).toHaveLength(4);
+    const less = phoneData(s, { now, teachers: false });
+    expect(less.changes[monday]!.map((c) => c.lesson)).toEqual([0]);
+    expect(exportPhoneHtml(s, { now, teachers: false })).not.toContain('Teacher t3');
+  });
+
+  it('names a colleague who steps in only once', () => {
+    const s = school();
+    s.lessons[0]!.teacherIds = ['t1', 't2'];
+    s.covers = [{ date: monday, lessonId: 'l1', block: 0, kind: 'substitute', absentTeacherId: 't1', teacherId: 't2' }];
+    expect(phoneData(s, { now }).changes[monday]![0]!.teachers).toHaveLength(1);
+  });
+
+  it('tells groups with the same name apart', () => {
+    const s = school();
+    s.classes[0]!.groups = [{ id: 'x', name: '1', division: 'lab' }, { id: 'y', name: '1', division: 'sport' }, { id: 'z', name: '2', division: 'lab' }];
+    expect(phoneData(s, { now }).classes[0]!.groups).toEqual(['1 (lab)', '1 (sport)', '2']);
+  });
+
+  it('refuses days without a weekday', () => {
+    const s = school();
+    s.days = s.days.map(({ name }) => ({ name }));
+    expect(() => exportPhoneHtml(s, { now })).toThrow(/weekdays/);
+  });
+
   it('can’t be broken by names or colours', () => {
     const s = school();
     s.name = '</title><script>alert(1)</script>';

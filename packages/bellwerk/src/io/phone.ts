@@ -1,7 +1,7 @@
 import { addDays, fromUtc, mondayOf, weekdayOf } from '../dates.js';
 import { openDuties } from '../duties.js';
 import { en, type Messages } from '../locales/en.js';
-import type { CoverKind, School, Week } from '../model.js';
+import type { CoverKind, School, SchoolClass, Week } from '../model.js';
 import { isAway, lessonsOn, openLessons } from '../substitute.js';
 import { breakName } from './duties.js';
 import { escapeHtml, safeColor } from './html.js';
@@ -78,9 +78,19 @@ export interface PhoneData {
 /** People are remembered by name, so two with the same name need a difference. */
 const distinct = (names: string[]): string[] => names.map((n, i) => { const before = names.slice(0, i).filter((x) => x === n).length; return before ? `${n} (${before + 1})` : n; });
 
+/** Two divisions may both have a group "1". Then the division belongs to the name. */
+const groupNames = (c: SchoolClass): string[] => {
+  const groups = c.groups ?? [];
+  return distinct(groups.map((g) => (g.division && groups.some((x) => x !== g && x.name === g.name) ? `${g.name} (${g.division})` : g.name)));
+};
+
+/** The page shows dates, so at least one day has to belong to a weekday. */
+export const canPublish = (school: School): boolean => school.days.some((d) => d.weekday);
+
 const localDate = (d: Date): string => fromUtc(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 
 export function phoneData(school: School, options: PhoneOptions = {}): PhoneData {
+  if (!canPublish(school)) throw new Error('The days of this school have no weekdays, which a page with dates needs');
   const now = options.now ?? new Date();
   const teacherPages = options.teachers ?? true;
   const from = mondayOf(localDate(now));
@@ -111,7 +121,8 @@ export function phoneData(school: School, options: PhoneOptions = {}): PhoneData
   const lessons: PhoneData['lessons'] = [];
   for (const p of school.plan) {
     const l = lessonById.get(p.lessonId);
-    if (!l) continue;
+    // Without teachers' pages nobody could see a lesson that has no class, so it must not be in the file either.
+    if (!l || (!teacherPages && !l.audience.length)) continue;
     const subject = school.subjects.find((s) => s.id === l.subjectId);
     lessonIndex.set(`${l.id}#${p.block}`, lessons.length);
     lessons.push({
@@ -151,8 +162,9 @@ export function phoneData(school: School, options: PhoneOptions = {}): PhoneData
       const key = `${lesson.id}#${placement.block}`;
       const here = (kind: 'teacher' | 'class', id: string): boolean => !isAway(school, kind, id, date, placement.period, length);
       const away = [...new Set(lesson.audience.map((a) => a.classId))].filter((c) => !here('class', c)).flatMap((c) => classIndex.get(c) ?? []);
+      const index = lessonIndex.get(key);
       const o = open.get(key);
-      if (!o && !away.length) continue;
+      if (index === undefined || (!o && !away.length)) continue;
       const covers = o?.covers ?? [];
       const has = (kind: CoverKind): boolean => covers.some((c) => c.kind === kind);
       const room = covers.find((c) => c.roomId)?.roomId ?? placement.roomId;
@@ -166,10 +178,10 @@ export function phoneData(school: School, options: PhoneOptions = {}): PhoneData
       const note = covers.map((c) => c.note).filter(Boolean).join(', ');
       if (!kinds.length && !away.length && !note) continue;
       today.push({
-        lesson: lessonIndex.get(key)!,
+        lesson: index,
         kinds: kinds.length || !away.length ? kinds : ['classAway'],
-        teachers: lesson.teacherIds
-          .map((t) => covers.find((c) => c.kind === 'substitute' && c.absentTeacherId === t)?.teacherId ?? t)
+        // A colleague from the same lesson may step in, and is still one person.
+        teachers: [...new Set(lesson.teacherIds.map((t) => covers.find((c) => c.kind === 'substitute' && c.absentTeacherId === t)?.teacherId ?? t))]
           .filter((t) => here('teacher', t))
           .map(seat),
         ...inRoom(room),
@@ -195,7 +207,7 @@ export function phoneData(school: School, options: PhoneOptions = {}): PhoneData
     ...(school.weekAStart ? { weekA: mondayOf(school.weekAStart) } : {}),
     weekdays: school.days.map((d) => d.weekday),
     periods: school.periods.map((p) => ({ name: p.name, ...(p.start ? { start: p.start } : {}), ...(p.end ? { end: p.end } : {}) })),
-    classes: school.classes.map((c, i) => ({ name: classNames[i]!, groups: (c.groups ?? []).map((g) => g.name) })),
+    classes: school.classes.map((c, i) => ({ name: classNames[i]!, groups: groupNames(c) })),
     teachers,
     rooms: school.rooms.map((r) => ({ name: r.name, short: r.short ?? r.name })),
     teacherPages,

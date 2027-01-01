@@ -18,5 +18,5 @@ export { exportIcs, type CalendarOptions } from './io/ics.js';
 export { breakName, exportDutiesHtml } from './io/duties.js';
 export { workloadCsv } from './io/csv.js';
 export { cellsFor, coverRows, exportCoversHtml, exportHtml, type Cell, type CoverRow, type HtmlOptions, type ViewKind } from './io/html.js';
-export { exportPhoneHtml, phoneData, type PhoneChange, type PhoneChangeKind, type PhoneData, type PhoneOptions } from './io/phone.js';
+export { canPublish, exportPhoneHtml, phoneData, type PhoneChange, type PhoneChangeKind, type PhoneData, type PhoneOptions } from './io/phone.js';
 export * from './moves.js';
