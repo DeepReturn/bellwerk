@@ -44,6 +44,9 @@ export const PHONE_SCRIPT = `
   var DAY = 86400000, KEY = 'bellwerk.phone.' + d.school;
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* private mode */ }
+  // Saved data can be damaged or from another version; anything but an object would throw on the first write.
+  if (typeof saved !== 'object' || Array.isArray(saved)) saved = {};
+  if (typeof saved.hidden !== 'object') delete saved.hidden;
   var me = null, view = saved.view === 'week' ? 'week' : 'day', date = '';
 
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* private mode */ } }
@@ -75,7 +78,7 @@ export const PHONE_SCRIPT = `
   function time(p, edge) { var x = d.periods[p]; return (x && x[edge]) || ''; }
 
   function holiday(s) { return d.holidays.filter(function (h) { return h.from <= s && s <= h.to; })[0]; }
-  function hidden() { return (me && me.kind === 'class' && saved.hidden && saved.hidden[me.name]) || []; }
+  function hidden() { var off = me && me.kind === 'class' && saved.hidden && saved.hidden[me.name]; return Array.isArray(off) ? off : []; }
   function classOf(l) { return l.audience.filter(function (a) { return a[0] === me.index && (a[1] === undefined || hidden().indexOf(d.classes[me.index].groups[a[1]]) < 0); }); }
   function audience(l) { return l.audience.map(function (a) { var c = d.classes[a[0]]; return a[1] === undefined ? c.name : c.name + ' / ' + c.groups[a[1]]; }).join(', '); }
   function names(list) { return list.map(function (i) { return d.teachers[i]; }).join(', '); }
