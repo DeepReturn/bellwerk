@@ -21,14 +21,17 @@ function separatorOf(text: string): string {
   return [';', '\t', ','].map((s) => [s, line.split(s).length] as const).sort((a, b) => b[1] - a[1])[0]![0];
 }
 
-export function parseCsv(source: string, separator = separatorOf(source)): string[][] {
+export function parseCsv(source: string, separator = separatorOf(source), numbers?: number[]): string[][] {
   const text = source.replace(/^\uFEFF/, '');
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
   let quoted = false;
+  let number = 0;
   const endRow = (): void => {
     row.push(cell);
+    number++;
+    if (row.some((c) => c.trim())) numbers?.push(number);
     if (row.some((c) => c.trim())) rows.push(row.map((c) => c.trim()));
     row = [];
     cell = '';
@@ -104,7 +107,8 @@ export function lessonTemplate(m: Messages = en): string {
 
 /** Builds a school from a simple list of lessons, the kind most schools already have in a spreadsheet. */
 export function importLessonCsv(source: string, base: School = emptySchool(), m: Messages = en): ImportResult {
-  const rows = parseCsv(source);
+  const numbers: number[] = [];
+  const rows = parseCsv(source, undefined, numbers);
   const header = rows.shift()?.map((h) => h.toLowerCase()) ?? [];
   const column = Object.fromEntries(Object.entries(COLUMNS).map(([key, names]) => [key, header.findIndex((h) => names.includes(h))])) as Record<string, number>;
   const missing = (['class', 'subject', 'teacher', 'periods'] as const).filter((k) => column[k]! < 0);
@@ -124,7 +128,7 @@ export function importLessonCsv(source: string, base: School = emptySchool(), m:
     const get = (key: string): string => (column[key]! >= 0 ? (row[column[key]!] ?? '') : '');
     const blocks = parseBlocks(get('periods'));
     if (!get('subject') || !blocks) {
-      notes.add('skipped', fillIn(m.imports.badRow, { row: i + 2 }));
+      notes.add('skipped', fillIn(m.imports.badRow, { row: numbers[i + 1]! }));
       return;
     }
     const groupName = get('group');
@@ -138,7 +142,7 @@ export function importLessonCsv(source: string, base: School = emptySchool(), m:
       if (!cls.groups.some((g) => g.id === groupId)) cls.groups.push({ id: groupId, name: groupName, division: 'groups' });
       return { classId, groupId };
     });
-    const week = get('week').toUpperCase();
+    const weeks = get('week').toUpperCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w === 'A' || w === 'B') as ('A' | 'B')[];
     const lesson: Lesson = {
       id: `l${school.lessons.length + 1}`,
       subjectId: use('subjects', get('subject')),
@@ -148,7 +152,8 @@ export function importLessonCsv(source: string, base: School = emptySchool(), m:
     };
     const roomIds = many(get('room')).map((r) => use('rooms', r));
     if (roomIds.length) lesson.roomIds = roomIds;
-    if (week === 'A' || week === 'B') lesson.week = week;
+    if (weeks.length === 1) lesson.week = weeks[0]!;
+    else if (get('week')) notes.add('changed', fillIn(m.imports.badWeek, { row: numbers[i + 1]!, week: get('week') }));
     school.lessons.push(lesson);
   });
   return { school, notes: notes.list() };

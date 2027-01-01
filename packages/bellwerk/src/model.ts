@@ -113,7 +113,7 @@ export interface RuleTarget {
 
 /** Block indexes of a lesson that a rule looks at. */
 export function targetBlocks(lesson: Lesson, on: RuleTarget | undefined): number[] {
-  const only = on?.blocksOf?.[lesson.id] ?? on?.blocks;
+  const only = on?.blocksOf && Object.hasOwn(on.blocksOf, lesson.id) ? on.blocksOf[lesson.id] : on?.blocks;
   return lesson.blocks.map((_, b) => b).filter((b) => !only || only.includes(b));
 }
 
@@ -151,7 +151,7 @@ export interface Absence {
   /** ISO dates, inclusive. */
   from: string;
   to: string;
-  /** Period range within each day, inclusive. Leave out for whole days. */
+  /** Periods, inclusive: `firstPeriod` counts on the first day only, `lastPeriod` on the last day only. Leave out for whole days. */
   firstPeriod?: number;
   lastPeriod?: number;
   reason?: string;

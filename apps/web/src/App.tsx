@@ -45,7 +45,15 @@ export function App() {
   }, []);
 
   const check = useMemo(() => (school ? checkPlan(school) : undefined), [school]);
-  const findings = useMemo(() => (school ? diagnose(school) : []), [school]);
+  const findings = useMemo(() => {
+    try {
+      return school ? diagnose(school) : [];
+    } catch (e) {
+      // This is only advice. The timetable works without it.
+      console.error(e);
+      return [];
+    }
+  }, [school]);
 
   const languagePicker = (
     <select aria-label={t.language} value={i18n.language} onChange={(e) => setLanguage(e.target.value)}>

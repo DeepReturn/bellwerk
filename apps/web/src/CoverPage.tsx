@@ -1,4 +1,4 @@
-import { audienceLabel, breakName, dayIndexOf, exportCoversHtml, freeRooms, fromUtc, openDuties, openLessons, isVoid, proposeCovers, proposeDutyCovers, rankDutySubstitutes, rankSubstitutes, weekOf, type Absence, type Cover, type OpenLesson, type School } from 'bellwerk';
+import { audienceLabel, breakName, dayIndexOf, exportCoversHtml, freeRooms, fromUtc, openDuties, openLessons, isAway, isVoid, proposeCovers, proposeDutyCovers, rankDutySubstitutes, rankSubstitutes, weekOf, type Absence, type Cover, type OpenLesson, type School } from 'bellwerk';
 import { useMemo, useState } from 'react';
 import { useI18n } from './i18n';
 import { newId, printPage, update } from './store';
@@ -23,6 +23,12 @@ export function CoverPage({ school }: { school: School }) {
   };
   const periods = (o: OpenLesson): string => { const a = school.periods[o.placement.period]!.name; return o.length > 1 ? `${a}–${school.periods[o.placement.period + o.length - 1]!.name}` : a; };
 
+  /** Periods stand next to the day they count for. */
+  const spanOf = (a: Absence): string => {
+    const [first, last] = [a.firstPeriod, a.lastPeriod].map((p) => (p === undefined ? '' : (school.periods[p]?.name ?? '')));
+    if (a.from === a.to) return !first && !last ? t.wholeDay : `${first || school.periods[0]!.name}–${last || school.periods.at(-1)!.name}`;
+    return `${a.from}${first && ` (${t.firstPeriod} ${first})`} – ${a.to}${last && ` (${t.lastPeriod} ${last})`}`;
+  };
   return (
     <div className="narrow-page">
       <div className="row head">
@@ -31,8 +37,9 @@ export function CoverPage({ school }: { school: School }) {
         <span className="muted">{day >= 0 ? school.days[day]!.name : ''}{week ? ` · ${t.week} ${week}` : ''}</span>
         <span className="grow" />
         <button disabled={!open.length && !duties.length} onClick={print}>{t.print}</button>
-        <button className="primary" disabled={open.every((o) => o.solved) && duties.every((d) => d.cover)} onClick={() => update((s) => ({ ...s, covers: [...(s.covers ?? []).filter((c) => !isVoid(s, c)), ...proposeCovers(s, date)], dutyCovers: [...(s.dutyCovers ?? []), ...proposeDutyCovers(s, date)] }))}>{t.propose}</button>
+        <button className="primary" disabled={open.every((o) => o.solved) && duties.every((d) => d.cover)} onClick={() => update((s) => { const duty = proposeDutyCovers(s, date); return { ...s, covers: [...(s.covers ?? []).filter((c) => !isVoid(s, c)), ...proposeCovers(s, date)], dutyCovers: [...(s.dutyCovers ?? []).filter((c) => !duty.some((d) => d.date === c.date && d.postId === c.postId && d.absentTeacherId === c.absentTeacherId)), ...duty] }; })}>{t.propose}</button>
       </div>
+      {!school.weekAStart && school.lessons.some((l) => l.week) && <p className="row"><label>{t.weekA}<input type="date" onChange={(e) => isDate(e.target.value) && update((s) => ({ ...s, weekAStart: e.target.value }))} /></label><span className="muted">{t.weekAMissing}</span></p>}
       {day < 0 && <p className="empty">{t.noSchool}</p>}
       {day >= 0 && (
         <>
@@ -41,7 +48,7 @@ export function CoverPage({ school }: { school: School }) {
             {absences.map((a) => (
               <li key={a.id}><div className="line">
                 <b className="cell-subject">{nameOf(a.kind, a.refId)}</b>
-                <span className="muted grow">{a.from === a.to ? '' : `${a.from} – ${a.to} · `}{a.firstPeriod === undefined && a.lastPeriod === undefined ? t.wholeDay : `${school.periods[a.firstPeriod ?? 0]?.name}–${school.periods[a.lastPeriod ?? school.periods.length - 1]?.name}`}{a.reason ? ` · ${a.reason}` : ''}</span>
+                <span className="muted grow">{spanOf(a)}{a.reason ? ` · ${a.reason}` : ''}</span>
                 <button className="quiet" aria-label={`${t.remove} ${nameOf(a.kind, a.refId)}`} onClick={() => update((s) => withoutAbsence(s, a))}>×</button>
               </div></li>
             ))}
@@ -97,8 +104,17 @@ export function CoverPage({ school }: { school: School }) {
 /** Takes back an absence together with the substitutions that were only made for it. */
 function withoutAbsence(s: School, a: Absence): School {
   const next: School = { ...s, absences: s.absences!.filter((x) => x.id !== a.id) };
-  if (a.kind === 'teacher')
-    next.covers = s.covers?.filter((c) => !(c.absentTeacherId === a.refId && c.date >= a.from && c.date <= a.to && !next.absences!.some((x) => x.kind === 'teacher' && x.refId === a.refId && x.from <= c.date && c.date <= x.to)));
+  const only: School = { ...s, absences: [a] };
+  next.covers = s.covers?.filter((c) => {
+    const lesson = s.lessons.find((l) => l.id === c.lessonId);
+    const p = s.plan.find((x) => x.lessonId === c.lessonId && x.block === c.block);
+    if (!lesson || !p) return true;
+    const away = (of: School, kind: Absence['kind'], id: string | undefined): boolean => !!id && isAway(of, kind, id, c.date, p.period, lesson.blocks[c.block] ?? 1);
+    const hit = (of: School): boolean => lesson.teacherIds.some((t) => away(of, 'teacher', t)) || away(of, 'room', p.roomId);
+    // A substitute goes with the teacher it replaces, anything else when the lesson needs nothing any more.
+    if (c.kind === 'substitute' && c.absentTeacherId) return !away(only, 'teacher', c.absentTeacherId) || away(next, 'teacher', c.absentTeacherId);
+    return !hit(only) || hit(next);
+  });
   if (a.kind === 'teacher')
     next.dutyCovers = s.dutyCovers?.filter((c) => !(c.absentTeacherId === a.refId && c.date >= a.from && c.date <= a.to && !next.absences!.some((x) => x.kind === 'teacher' && x.refId === a.refId && x.from <= c.date && c.date <= x.to)));
   return next;
@@ -116,7 +132,7 @@ function AbsenceForm({ school, date }: { school: School; date: string }) {
   return (
     <form className="row add-form" onSubmit={(e) => {
       e.preventDefault();
-      const absence: Absence = { id: newId('a'), kind, refId, from: date, to: isDate(to) && to > date ? to : date, ...(first !== '' ? { firstPeriod: Number(first) } : {}), ...(last !== '' ? { lastPeriod: Number(last) } : {}), ...(reason ? { reason } : {}) };
+      const absence: Absence = { id: newId('a'), kind, refId, from: date, to: isDate(to) && to > date ? to : date, ...(first !== '' ? { firstPeriod: Number(first) } : {}), ...(last !== '' && !(to <= date && Number(last) < Number(first)) ? { lastPeriod: Number(last) } : {}), ...(reason ? { reason } : {}) };
       update((s) => ({ ...s, absences: [...(s.absences ?? []), absence] }));
       setRefId('');
       setReason('');
@@ -124,8 +140,8 @@ function AbsenceForm({ school, date }: { school: School; date: string }) {
       <label>{t.absent}<select value={kind} onChange={(e) => { setKind(e.target.value as Absence['kind']); setRefId(''); }}><option value="teacher">{t.teacher}</option><option value="class">{t.class}</option><option value="room">{t.room}</option></select></label>
       <label>{t.name}<select required value={refId} onChange={(e) => setRefId(e.target.value)}><option value="" />{list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <label>{t.to}<input type="date" min={date} max="9999-12-31" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-      <label>{t.firstPeriod}<select value={first} onChange={(e) => setFirst(e.target.value)}><option value="">{t.wholeDay}</option>{school.periods.map((p, i) => <option key={i} value={i}>{p.name}</option>)}</select></label>
-      <label>{t.lastPeriod}<select value={last} onChange={(e) => setLast(e.target.value)}><option value="">{t.wholeDay}</option>{school.periods.map((p, i) => <option key={i} value={i} disabled={first !== '' && i < Number(first)}>{p.name}</option>)}</select></label>
+      <label>{t.firstPeriod}<select value={first} onChange={(e) => { setFirst(e.target.value); if (to <= date && last !== '' && Number(e.target.value) > Number(last)) setLast(''); }}><option value="">{t.wholeDay}</option>{school.periods.map((p, i) => <option key={i} value={i}>{p.name}</option>)}</select></label>
+      <label>{t.lastPeriod}<select value={last} onChange={(e) => setLast(e.target.value)}><option value="">{t.wholeDay}</option>{school.periods.map((p, i) => <option key={i} value={i} disabled={to <= date && first !== '' && i < Number(first)}>{p.name}</option>)}</select></label>
       <label>{t.reason}<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       <button>{t.addAbsence}</button>
     </form>
