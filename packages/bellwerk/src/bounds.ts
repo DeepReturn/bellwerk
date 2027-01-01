@@ -39,7 +39,6 @@ const lessonIndex = new WeakMap<Compiled, Map<string, number>>();
  * depend on each other is compared. Returns the activities that have none.
  */
 export function possibleStarts(c: Compiled, rules: Needed[]): { starts: number[][]; stuck?: number[] } {
-  const day = (s: number): number => Math.floor(s / c.periods);
   const starts = c.activities.map((a) => (a.lockedStart >= 0 ? [a.lockedStart] : a.physicalStarts));
   if (starts.some((s) => !s.length)) return { starts };
   const keep = (a: number, test: (s: number) => boolean): boolean => {
@@ -48,7 +47,19 @@ export function possibleStarts(c: Compiled, rules: Needed[]): { starts: number[]
     starts[a] = left;
     return true;
   };
-  const pairs: { a: number; b: number; fits: (s: number, t: number) => boolean }[] = [];
+  /** Two activities on the same day, where b starts between "from" and "to" periods after a. */
+  const pairs: { a: number; b: number; from: number; to: number }[] = [];
+  /** Keeps the starts of a that have a start of b close enough. */
+  const keepNear = (a: number, b: number, from: number, to: number): boolean => {
+    const before = new Int32Array(c.slots + 1);
+    for (const t of starts[b]!) before[t + 1] = 1;
+    for (let s = 0; s < c.slots; s++) before[s + 1]! += before[s]!;
+    return keep(a, (s) => {
+      const first = s - (s % c.periods);
+      const [low, high] = [Math.max(first, s + from), Math.min(first + c.periods - 1, s + to)];
+      return low <= high && before[high + 1]! > before[low]!;
+    });
+  };
   const within = (ok: Uint8Array, a: number): boolean => {
     keep(a, (s) => {
       for (let k = 0; k < c.activities[a]!.length; k++) if (!ok[s + k]) return false;
@@ -74,10 +85,10 @@ export function possibleStarts(c: Compiled, rules: Needed[]): { starts: number[]
         for (let i = 1; i < row.length; i++) {
           const [a, b] = [row[i - 1]!, row[i]!];
           const [la, lb] = [c.activities[a]!.length, c.activities[b]!.length];
-          if (rule.type === 'lessons.sameTime') pairs.push({ a, b, fits: (s, t) => s === t });
-          else if (rule.type === 'lessons.backToBack') pairs.push({ a, b, fits: (s, t) => day(s) === day(t) && t === s + la });
-          else if (rule.type === 'lessons.sameDay' || row.length > 2) pairs.push({ a, b, fits: (s, t) => day(s) === day(t) });
-          else pairs.push({ a, b, fits: (s, t) => day(s) === day(t) && t <= s + la && s <= t + lb });
+          if (rule.type === 'lessons.sameTime') pairs.push({ a, b, from: 0, to: 0 });
+          else if (rule.type === 'lessons.backToBack') pairs.push({ a, b, from: la, to: la });
+          else if (rule.type === 'lessons.sameDay' || row.length > 2) pairs.push({ a, b, from: -c.periods, to: c.periods });
+          else pairs.push({ a, b, from: -lb, to: la });
         }
       }
     }
@@ -87,8 +98,8 @@ export function possibleStarts(c: Compiled, rules: Needed[]): { starts: number[]
   const fixed = new Set<number>();
   for (let changed = true; changed; ) {
     changed = false;
-    for (const { a, b, fits } of pairs) {
-      const less = a !== b && [keep(a, (s) => starts[b]!.some((t) => fits(s, t))), keep(b, (t) => starts[a]!.some((s) => fits(s, t)))];
+    for (const { a, b, from, to } of pairs) {
+      const less = a !== b && [keepNear(a, b, from, to), keepNear(b, a, -to, -from)];
       if (!starts[a]!.length || !starts[b]!.length) return { starts, stuck: [a, b] };
       if (less && (less[0] || less[1])) changed = true;
     }

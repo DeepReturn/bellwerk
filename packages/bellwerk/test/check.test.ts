@@ -54,6 +54,31 @@ describe('weeks, breaks and dates', () => {
   });
 });
 
+describe('files with odd contents', () => {
+  const on = { lessonIds: ['l1', 'l2', 'l3', 'l4'] };
+  it('gets through limits that are negative or not whole', () => {
+    for (const [type, max] of [['teacher.maxInARow', -5], ['teacher.maxAfternoons', -1], ['teacher.maxAfternoons', 0.5], ['teacher.maxDays', 2.5], ['teacher.maxGaps', -3], ['class.maxPerDay', -2]] as const)
+      expect(() => diagnose(tiny([{ blocks: [1, 1] }], [{ id: 'r', type, required: true, params: { max } }]))).not.toThrow();
+  });
+  it('is quick for a very long week', () => {
+    for (const [days, periods] of [[50, 200], [50, 20]] as const) {
+      const school = tiny(Array.from({ length: 16 }, () => ({})), ['lessons.sameDay', 'lessons.adjacent', 'lessons.backToBack'].map((type) => ({ id: type, type, required: true, on })), 5, periods);
+      school.days = Array.from({ length: days }, (_, i) => ({ name: String(i) }));
+      const from = performance.now();
+      diagnose(school);
+      expect(performance.now() - from).toBeLessThan(2000);
+    }
+  });
+  it('takes any id', () => {
+    const school = tiny([{ id: 'constructor' }], [{ id: 'r', type: 'lesson.endsDay', required: true, on: { blocksOf: {} } }]);
+    expect(() => diagnose(school)).not.toThrow();
+  });
+  it('refuses a weekday that is none', () => {
+    const school = tiny([{}]);
+    for (const weekday of [0, 8, 1.5, '1\n9']) expect(schoolProblems({ ...school, days: [{ name: 'Monday', weekday }] })).toEqual(['"weekday" of a day is not a number from 1 to 7']);
+  });
+});
+
 describe('diagnose', () => {
   const codes = (s: ReturnType<typeof tiny>): string[] => [...new Set(diagnose(s).map((f) => f.code))];
 

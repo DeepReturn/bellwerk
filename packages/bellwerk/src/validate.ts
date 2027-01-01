@@ -63,6 +63,7 @@ export function schoolProblems(data: unknown, m: Messages = en): string[] {
   const nPeriods = s.periods.length;
   if (!nDays) out.push(f.noDays);
   if (!nPeriods) out.push(f.noPeriods);
+  if (s.days.some((d) => d.weekday !== undefined && !(Number.isInteger(d.weekday) && d.weekday >= 1 && d.weekday <= 7))) out.push(f.badWeekday);
   if (nDays > MAX_DAYS) out.push(fillIn(f.tooManyDays, { max: MAX_DAYS }));
   if (nPeriods > MAX_PERIODS) out.push(fillIn(f.tooManyPeriods, { max: MAX_PERIODS }));
   for (const key of ['weekAStart', 'termStart', 'termEnd'] as const)

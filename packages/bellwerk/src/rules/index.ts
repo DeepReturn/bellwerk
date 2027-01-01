@@ -34,7 +34,8 @@ export function resolveParams(rule: Rule, given: Record<string, unknown> | undef
       if (n < 0) n += nPeriods;
       n = Math.min(Math.max(0, n), nPeriods - 1);
     }
-    out[key] = n;
+    // A file can hold any number, but rules count whole things.
+    out[key] = Math.max(0, Math.round(n));
   }
   return out;
 }

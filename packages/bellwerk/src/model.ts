@@ -113,7 +113,7 @@ export interface RuleTarget {
 
 /** Block indexes of a lesson that a rule looks at. */
 export function targetBlocks(lesson: Lesson, on: RuleTarget | undefined): number[] {
-  const only = on?.blocksOf?.[lesson.id] ?? on?.blocks;
+  const only = on?.blocksOf && Object.hasOwn(on.blocksOf, lesson.id) ? on.blocksOf[lesson.id] : on?.blocks;
   return lesson.blocks.map((_, b) => b).filter((b) => !only || only.includes(b));
 }
 

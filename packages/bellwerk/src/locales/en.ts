@@ -100,6 +100,7 @@ export const en = {
     notList: '"{key}" is not a list',
     notObjects: '"{key}" contains something that is not an object',
     notObjectList: '"{key}" is not a list of objects',
+    badWeekday: '"weekday" of a day is not a number from 1 to 7',
     noDays: 'there are no days',
     noPeriods: 'there are no periods',
     tooManyDays: 'there are more than {max} days',

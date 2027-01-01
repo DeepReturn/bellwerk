@@ -99,6 +99,7 @@ export const it: Messages = {
     notList: '«{key}» non è un elenco',
     notObjects: '«{key}» contiene qualcosa che non è un oggetto',
     notObjectList: '«{key}» non è un elenco di oggetti',
+    badWeekday: '«weekday» di un giorno non è un numero da 1 a 7',
     noDays: 'non ci sono giorni',
     noPeriods: 'non ci sono ore',
     tooManyDays: 'ci sono più di {max} giorni',

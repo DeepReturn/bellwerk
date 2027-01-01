@@ -31,6 +31,7 @@
 - An absence over several days can start in the middle of the first day and end in the middle of the last one. Removing an absence takes back what was decided for it, and a school with A and B weeks is asked for the date of an A week.
 - The lesson table reads "Week A" too, and says so when a week is neither A nor B.
 - Errors in a broken file are shown in the reader's language, and a double lesson can be moved down by one period with the mouse.
+- Fixed: a file with odd contents, such as a negative limit or a week of 10,000 periods, could leave the app blank or frozen.
 - Fixed: the GPU001 export keeps period 0 and the real weekdays.
 
 ## 0.1.0 (2026-12-31)
