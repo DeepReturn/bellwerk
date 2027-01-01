@@ -58,7 +58,7 @@ npx bellwerk absent planned.json --date 2027-02-01 --teacher "Beat Keller"
 npx bellwerk duties planned.json
 ```
 
-`solve` runs one search per processor core and keeps the best plan. Bring your own data with `npx bellwerk import <file or folder> -o school.json`. `npx bellwerk template` writes a spreadsheet to fill in.
+`solve` runs one search per processor core and keeps the best plan. Bring your own data with `npx bellwerk import <file or folder> -o school.json`. `npx bellwerk template` writes a spreadsheet to fill in. There a lesson of `2+1+1` periods is one double and two singles, and `1x2` is one double alone. `npx bellwerk` without a command lists all of them, among them `diagnose`, `staff` and `rules`.
 
 ## Library
 

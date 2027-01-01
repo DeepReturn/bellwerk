@@ -115,6 +115,17 @@ export class LessonView {
     for (const r of this.state.c.parts[part]!.part.students) after = Math.max(after, this.state.dayLast(r, this.day(i)) - end);
     return after;
   }
+  /** False for a lesson of A weeks and one of B weeks, which never meet. */
+  sameWeek(i: number, j: number): boolean {
+    return (this.inWeek(i, 0) && this.inWeek(j, 0)) || (this.inWeek(i, 1) && this.inWeek(j, 1));
+  }
+  /** Whether it takes place in A weeks (0) or B weeks (1). Without such weeks everything counts as 0. */
+  inWeek(i: number, week: number): boolean {
+    return this.state.c.activities[this.items[i]!.activity]!.weeks.includes(week);
+  }
+  get weeks(): number {
+    return this.state.c.weeks;
+  }
   at(i: number): Slot {
     return [this.day(i), this.period(i)];
   }

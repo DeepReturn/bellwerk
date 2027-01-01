@@ -10,7 +10,7 @@ npx bellwerk            # all commands
 ```
 
 ```ts
-import { checkPlan, demoSchool, diagnose, moveOptions, proposeCovers, solve } from 'bellwerk';
+import { checkPlan, demoSchool, diagnose, moveOptions, solve } from 'bellwerk';
 
 const school = demoSchool();
 const { plan, unplaced } = await solve(school, { timeMs: 10_000 });
@@ -23,6 +23,6 @@ moveOptions(planned, school.lessons[0]!.id, 0);  // where a lesson can go, and w
 
 To let a page stay responsive, use the `Solver` class in a worker and call `run(100)` until it returns `true`.
 
-This is a first version, and no school has planned a real year with it yet. The app, the file format and the guide for new rules are in the [main repository](https://github.com/DeepReturn/bellwerk).
+This is an early version, and no school has planned a real year with it yet. The app, the file format and the guide for new rules are in the [main repository](https://github.com/DeepReturn/bellwerk).
 
 MIT. Untis is a trademark of Untis GmbH. This project has no connection to it.

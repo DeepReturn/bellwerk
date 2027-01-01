@@ -1,7 +1,7 @@
 import { crowdedTimes, dayEnds, differentDays, possibleStarts, requiredRules, weekLimit } from './bounds.js';
 import { compile, type Compiled } from './compile.js';
-import type { School } from './model.js';
-import { getRule, resolveParams } from './rules/index.js';
+import { targetBlocks, type School } from './model.js';
+import { getRule, resolveParams, targetLessons } from './rules/index.js';
 
 /**
  * Finds out, before any planning, why a timetable can't work. Each finding is
@@ -55,13 +55,23 @@ export function diagnose(school: School): Finding[] {
 
   for (const a of c.activities) {
     if (!a.physicalStarts.length) for (const p of a.parts) add({ code: 'noStart', lessonId: lessonId(p.lesson), block: p.block });
-    if (a.parts.length > 1) {
-      const users = new Map<string, string[]>();
-      for (const p of a.parts) {
-        const l = school.lessons[p.lesson]!;
-        for (const t of l.teacherIds) users.set(t, [...(users.get(t) ?? []), l.id]);
-      }
-      for (const [id, lessonIds] of users) if (lessonIds.length > 1) add({ code: 'parallelClash', lessonIds, id });
+  }
+
+  for (const { rule } of rules) {
+    if (rule.type !== 'lessons.sameTime') continue;
+    const users = new Map<number, Set<string>>();
+    for (const id of targetLessons(school, rule)) {
+      const li = school.lessons.findIndex((l) => l.id === id);
+      const [block] = targetBlocks(school.lessons[li]!, rule.on);
+      if (block === undefined) continue;
+      const a = c.activities[c.activityOf[li]![block]!]!;
+      const students = a.parts.find((p) => p.lesson === li)!.students;
+      const here = [...students, ...a.resources.filter((r) => c.resources[r]!.kind === 'teacher' && school.lessons[li]!.teacherIds.includes(c.resources[r]!.id))];
+      for (const r of here) users.set(r, (users.get(r) ?? new Set()).add(id));
+    }
+    for (const [r, lessonIds] of users) {
+      const who = c.resources[r]!;
+      if (lessonIds.size > 1) add({ code: 'parallelClash', lessonIds: [...lessonIds], id: who.kind === 'teacher' ? who.id : who.classIds[0]! });
     }
   }
 

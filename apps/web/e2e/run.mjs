@@ -246,6 +246,35 @@ await Promise.all([
     await page.getByRole('button', { name: 'Undo' }).click();
     await row(1).getByRole('button', { name: 'Wednesday 6, free' }).waitFor();
   }),
+  test('moves a double lesson down by one period, by click and by drag', async (page) => {
+    const school = {
+      format: 'bellwerk', version: 1, name: 'Double fixture',
+      days: [{ name: 'Monday', weekday: 1 }], periods: [{ name: '1' }, { name: '2' }, { name: '3' }],
+      teachers: [{ id: 'a', name: 'Teacher A' }], classes: [{ id: 'class', name: 'Class 1' }], rooms: [{ id: 'room', name: 'Room 1' }],
+      subjects: [{ id: 'math', name: 'Math' }],
+      lessons: [{ id: 'double', subjectId: 'math', teacherIds: ['a'], audience: [{ classId: 'class' }], blocks: [2], roomIds: ['room'] }],
+      plan: [{ lessonId: 'double', block: 0, day: 0, period: 0, roomId: 'room' }], rules: [],
+    };
+    await page.addInitScript((fixture) => localStorage.getItem('bellwerk.school') ?? localStorage.setItem('bellwerk.school', JSON.stringify(fixture)), school);
+    await page.reload();
+    const card = page.locator('.stack .card');
+    const start = await card.boundingBox();
+    const top = async () => Math.round((await card.boundingBox()).y - start.y);
+    await card.click({ position: { x: 20, y: 10 } });
+    await card.click({ position: { x: 20, y: 10 } });
+    assert.equal(await card.getAttribute('aria-pressed'), 'false', 'a click on the first period deselects');
+    assert.equal(await top(), 0);
+    await card.click({ position: { x: 20, y: 10 } });
+    await card.click({ position: { x: 20, y: start.height * 0.75 } });
+    assert.ok(Math.abs(await top() - start.height / 2) < 8, `click did not move the card one period down: ${await top()}`);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    assert.equal(await top(), 0);
+    await page.mouse.move(start.x + 20, start.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 30, start.y + start.height * 0.75, { steps: 12 });
+    await page.mouse.up();
+    assert.ok(Math.abs(await top() - start.height / 2) < 8, `drag did not move the card one period down: ${await top()}`);
+  }),
   test('never loses a school: undo while planning, typing a value again, a broken save', async (page) => {
     await page.getByRole('button', { name: 'Open the example school' }).click();
     await nav(page, 'School');
