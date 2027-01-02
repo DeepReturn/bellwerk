@@ -2,7 +2,9 @@
 
 **School timetables and daily substitutions, planned on your own computer. Free and open source.**
 
-![A class timetable in Bellwerk](docs/timetable.png)
+![Bellwerk plans the example school in a few seconds, shows where a lesson can go and fills in substitutes for an absent teacher](docs/demo.gif)
+
+**[Try it in your browser](https://deepreturn.github.io/bellwerk/)**, without an account. The recording shows the example school in real time.
 
 Bellwerk is an open source alternative to timetabling programs such as Untis. Enter lessons, teachers and rooms, and it plans the week. It runs in the browser without an account or a server, and the school's data stays on the computer until you publish something yourself.
 
